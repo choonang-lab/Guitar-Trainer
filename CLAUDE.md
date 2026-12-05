@@ -9,6 +9,11 @@ stays separate.
 - `index.html`: the app (HTML, CSS and one bare inline `<script>`). Tabs: Today · Song · Drills · More.
 - `songs.js`: the song library, content as data. **Add a song here, not new screens.**
   The format is described in its header comment. Bar numbers are the PDF's own.
+  Every shape needs `fg` (fingers) too: the drawn tab view (v4) puts a fingered chord diagram
+  wherever the chord changes, and draws each bar's tab (fret numbers for picking, arrows for
+  strums) from the same patterns the engine plays. While playing, the current bar lights up
+  and the page or session screen scrolls once per row (`follow()`, scrollIntoView with a
+  scroll-margin; `scrollBy` with smooth behaviour didn't move in testing).
 - `engine.js`: the band. Its audio half comes from `sheet-player/player.js` (v12: samples,
   onset trim, string damping, synth fallback). New here: picking steps, multi-bar patterns,
   count-in and gapless loops. `plan()` is pure, so the harness tests the timing.

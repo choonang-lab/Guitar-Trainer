@@ -174,7 +174,41 @@ G.blocks().forEach((b, i) => {
   ok(!/undefined|NaN/.test(out), 'session block ' + (i + 1) + ' renders cleanly');
 });
 G.setSess(null);
-ok(/aria-label="Bm7 chord: x 2 0 2 3 3"/.test(G.views.diagram('Bm7')), 'Bm7 diagram labelled with its frets');
+ok(/aria-label="Bm7 chord: frets x 2 0 2 3 3, fingers - 1 - 2 3 4"/.test(G.views.diagram('Bm7')), 'Bm7 diagram labelled with its frets and fingers');
+
+/* fingerings: one per fretted string, none on open or muted strings, one finger per fret */
+Object.keys(S.shapes).forEach((n) => {
+  const sh = S.shapes[n];
+  ok(Array.isArray(sh.fg) && sh.fg.length === 6, n + ': six fingerings');
+  sh.f.forEach((f, s) => ok(f > 0 ? sh.fg[s] >= 1 && sh.fg[s] <= 4 : sh.fg[s] === 0, n + ' string ' + s + ': finger matches fret'));
+  const used = {}; sh.f.forEach((f, s) => { if (f > 0) { const k = sh.fg[s]; ok(used[k] === undefined || used[k] === f, n + ': finger ' + k + ' on one fret only'); used[k] = f; } });
+});
+['G', 'Em7', 'Cadd9', 'Bm7', 'Dsus4'].forEach((n) => eq(S.shapes[n].fg.slice(4), [3, 4], n + ': ring and pinky are the anchor'));
+['G6add9', 'Em7v', 'Em7/G'].forEach((n) => ok(!S.shapes[n].fg.includes(4) && !S.shapes[n].fg.includes(1), n + ': pinky and index free for frets 4 and 2 of the picking'));
+
+/* the drawn tab matches the PDF */
+const nums = (svg) => [...svg.matchAll(/class="tb-num" x="([\d.]+)" y="([\d.]+)">(\d+)</g)].map((m) => ({ x: +m[1], y: +m[2], f: m[3] }));
+const line = (y) => Math.round((y - 3.5 - 9) / 9.5);    /* 0 = high e … 5 = low E */
+let tb = nums(G.views.tabSVG(1, { strum: 'starter', verse: 'pick' }));
+eq(tb.length, 10, 'bar 1 tab: 10 numbers (2 pinches + 6 notes)');
+eq(tb.filter((n) => n.f === '3').map((n) => line(n.y)), [5, 5], 'bar 1: 3 on the low E string, twice');
+eq(tb.filter((n) => n.f === '4').map((n) => line(n.y)), [3, 3, 3], 'bar 1: three 4s on the D string');
+eq(tb.filter((n) => n.f === '0').map((n) => line(n.y)).sort(), [2, 2, 2, 3, 3], 'bar 1: open D twice, open G three times');
+tb = nums(G.views.tabSVG(2, { strum: 'starter', verse: 'pick' }));
+eq(tb.filter((n) => n.f === '2').map((n) => line(n.y)), [2, 2, 2], 'bar 2: three 2s on the G string');
+const arrows = (svg) => (svg.match(/class="tb-arrow/g) || []).length;
+eq(arrows(G.views.tabSVG(21, { strum: 'tab' })), 11, 'bar 21 tab pattern: 11 strum arrows');
+eq(arrows(G.views.tabSVG(21, { strum: 'starter' })), 6, 'bar 21 starter pattern: 6 strum arrows');
+eq((G.views.tabSVG(20, { strum: 'tab', verse: 'pick' }).match(/tb-x/g) || []).length, 4, 'bar 20: four muted chops marked ×');
+ok(/let ring/.test(G.views.tabSVG(85, {})), 'bar 85: let ring');
+eq(nums(G.views.tabSVG(5, { verse: 'simple' })).length, 0, 'simple strum: no picking numbers');
+let grid = G.views.tabGrid(25, 28, 'x', { strum: 'tab', verse: 'pick' });
+eq((grid.match(/class="cd sm"/g) || []).length, 5, 'bars 25–28: a diagram at each chord change (Cadd9, Bm7, E7, Am7, D)');
+grid = G.views.tabGrid(37, 44, 'x', { strum: 'tab', verse: 'pick' });
+eq((grid.match(/class="cd sm"/g) || []).length, 5, 'interlude: 8 bars, 5 diagrams: one per chord change (G, Em7, Cadd9, Dsus4, D)');
+ok(!/undefined|NaN/.test(G.views.tabGrid(1, 85, 'all', { strum: 'tab', verse: 'pick' })), 'whole-song tab renders cleanly');
+ok(!/undefined|NaN/.test(G.views.tabGrid(1, 85, 'all', { strum: 'starter', verse: 'simple' })), 'whole-song tab renders cleanly (simple)');
+eq((G.views.tabGrid(5, 8, 'x', { verse: 'simple' }).match(/<b>([^<]+)<\/b>/g) || []).join(''), '<b>G</b><b>G</b><b>Em7</b><b>Em7</b>', 'simple strum: tab shows the simple chords');
 ok(/cd-anchor/.test(G.views.diagram('G')) && !/cd-anchor/.test(G.views.diagram('E7')), 'anchor dots only where the anchor is');
 
 /* backup merge: keeps the phone's data, adds the file's */

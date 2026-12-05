@@ -3,6 +3,7 @@
    adding a song means adding an entry here, not new screens.
 
    Shapes:   f = frets from the low E string to the high e string (-1 = not played).
+             fg = the finger on each string (1 index … 4 pinky, 0 = none).
              pinch = the two strings the thumb and finger play together when picking.
              simple = the plain chord to strum instead when "Simple strum" is chosen.
    Sections: bars are listed in the PDF's own bar numbers (first = the first bar's number).
@@ -23,19 +24,19 @@
     key: 'G',
     bpm: 72,            /* approximate: most transcriptions of the recording give 72 */
     shapes: {
-      'G6add9': { f: [3, 0, 0, 0, 0, 0], pinch: [0, 2], simple: 'G', sub: 'one finger' },
-      'Em7v':   { label: 'Em7', f: [0, 2, 0, 0, 0, 0], pinch: [0, 1], simple: 'Em7', sub: 'verse shape · one finger' },
-      'Em7/G':  { f: [3, 3, 0, 0, 0, 0], pinch: [0, 1], simple: 'C', sub: 'two fingers' },
-      'G6/A':   { f: [-1, 0, 0, 0, 0, 0], pinch: [1, 2], simple: 'D', sub: 'no fingers' },
-      'G':      { f: [3, 2, 0, 0, 3, 3], sub: 'anchor: B + e at fret 3' },
-      'Em7':    { f: [0, 2, 2, 0, 3, 3], sub: 'chorus shape · anchor' },
-      'Cadd9':  { f: [-1, 3, 2, 0, 3, 3], sub: 'anchor' },
-      'Bm7':    { f: [-1, 2, 0, 2, 3, 3], sub: 'tab shape · anchor, no barre' },
-      'E7':     { f: [0, 2, 0, 1, 0, 0], sub: 'two fingers' },
-      'Am7':    { f: [-1, 0, 2, 0, 1, 0], sub: 'two fingers' },
-      'Dsus4':  { f: [-1, -1, 0, 2, 3, 3], sub: 'anchor' },
-      'D':      { f: [-1, -1, 0, 2, 3, 2], pinch: [2, 3] },
-      'C':      { f: [-1, 3, 2, 0, 1, 0], sub: 'for Simple strum' }
+      'G6add9': { f: [3, 0, 0, 0, 0, 0], fg: [3, 0, 0, 0, 0, 0], pinch: [0, 2], simple: 'G', sub: 'one finger' },
+      'Em7v':   { label: 'Em7', f: [0, 2, 0, 0, 0, 0], fg: [0, 2, 0, 0, 0, 0], pinch: [0, 1], simple: 'Em7', sub: 'verse shape · one finger' },
+      'Em7/G':  { f: [3, 3, 0, 0, 0, 0], fg: [2, 3, 0, 0, 0, 0], pinch: [0, 1], simple: 'C', sub: 'two fingers' },
+      'G6/A':   { f: [-1, 0, 0, 0, 0, 0], fg: [0, 0, 0, 0, 0, 0], pinch: [1, 2], simple: 'D', sub: 'no fingers' },
+      'G':      { f: [3, 2, 0, 0, 3, 3], fg: [2, 1, 0, 0, 3, 4], sub: 'anchor: B + e at fret 3' },
+      'Em7':    { f: [0, 2, 2, 0, 3, 3], fg: [0, 1, 2, 0, 3, 4], sub: 'chorus shape · anchor' },
+      'Cadd9':  { f: [-1, 3, 2, 0, 3, 3], fg: [0, 2, 1, 0, 3, 4], sub: 'anchor' },
+      'Bm7':    { f: [-1, 2, 0, 2, 3, 3], fg: [0, 1, 0, 2, 3, 4], sub: 'tab shape · anchor, no barre' },
+      'E7':     { f: [0, 2, 0, 1, 0, 0], fg: [0, 2, 0, 1, 0, 0], sub: 'two fingers' },
+      'Am7':    { f: [-1, 0, 2, 0, 1, 0], fg: [0, 0, 2, 0, 1, 0], sub: 'two fingers' },
+      'Dsus4':  { f: [-1, -1, 0, 2, 3, 3], fg: [0, 0, 0, 1, 3, 4], sub: 'anchor' },
+      'D':      { f: [-1, -1, 0, 2, 3, 2], fg: [0, 0, 0, 1, 3, 2], pinch: [2, 3] },
+      'C':      { f: [-1, 3, 2, 0, 1, 0], fg: [0, 3, 2, 0, 1, 0], sub: 'for Simple strum' }
     },
     patterns: {
       /* the verse figure: a thumb-and-finger pinch on beats 1 and 3, then three repeated notes.
@@ -105,7 +106,7 @@
         what: 'Cadd9, then Bm7 and E7 for two beats each, then Am7 and D.',
         why: 'The song’s only fast change. It comes four times.' },
       { id: 'pick', name: 'Verse picking', from: 5, to: 8, start: 52,
-        what: 'Thumb and finger together on beats 1 and 3, then three repeated notes. The left hand adds fret 4, then fret 2.',
+        what: 'Thumb and finger together on beats 1 and 3, then three repeated notes. The left hand adds fret 4 (pinky), then fret 2 (index).',
         why: 'The whole intro and verse are this one figure.' }
     ]
   };

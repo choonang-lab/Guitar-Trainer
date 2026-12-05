@@ -107,13 +107,6 @@ body{min-height:100vh}
 .lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:var(--space-3) 0 6px}
 .lbl:first-child{margin-top:0}
 .split{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
-/* bar grid: one cell per bar, PDF bar number in the corner */
-.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0}
-.barc{position:relative;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;min-height:40px;padding:14px 4px 4px;text-align:center;font-weight:700;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
-.barc i{position:absolute;top:2px;left:5px;font-style:normal;font-size:10px;font-weight:500;color:var(--muted);font-family:var(--font-mono)}
-.barc .st{display:block;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.barc.now{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.barc.now i{color:var(--accent)}
 /* chord diagrams */
 .shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:var(--space-2)}
 .shape{text-align:center}
@@ -144,6 +137,32 @@ body{min-height:100vh}
 .steps3 span.cur{background:var(--accent)}
 .ico{width:18px;height:18px;flex:none}
 .full{width:100%}
+/* tab view */
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+@media (min-width:700px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tabbar{--tb-bg:var(--surface-2);display:flex;flex-direction:column;position:relative;background:var(--tb-bg);border:1px solid var(--line);border-radius:10px;padding:16px 4px 2px;scroll-margin:80px}
+.tabbar > i{position:absolute;top:3px;left:6px;font-style:normal;font-size:10px;color:var(--muted);font-family:var(--font-mono)}
+.tabbar.now{--tb-bg:var(--accent-soft);border-color:var(--accent)}
+.tabbar.now > i{color:var(--accent)}
+.tb-heads{display:flex;gap:4px;align-items:flex-end;min-height:18px;padding:0 4px}
+.tb-ch{flex:1;min-width:0}
+.tb-ch b{display:block;font-size:13px;line-height:1.2}
+.tabbar.now .tb-ch b{color:var(--accent)}
+.cd.sm{width:50px;height:57px;margin:2px 0 0}
+.cd-fn{fill:var(--on-accent);font:700 6.5px var(--font-body);text-anchor:middle}
+.cd-fn.a{fill:var(--surface)}
+.tb{display:block;width:100%;height:auto;margin-top:auto}
+.tb-line{stroke:var(--line-strong);stroke-width:.7}
+.tb-bar{stroke:var(--ink-2);stroke-width:1}
+.tb-knock{fill:var(--tb-bg)}
+.tb-num{fill:var(--ink);font:600 10px var(--font-mono);text-anchor:middle}
+.tb-arrow{stroke:var(--ink-2);stroke-width:1.1}
+.tb-arrow.m{stroke-dasharray:2 1.5}
+.tb-head{fill:var(--ink-2)}
+.tb-x{fill:var(--muted);font:700 7px var(--font-body);text-anchor:middle}
+.tb-ring{fill:var(--muted);font:600 7px var(--font-body)}
+.tb-beat{fill:var(--muted);font:500 7.5px var(--font-mono);text-anchor:middle}
+.tb-legend{margin-top:var(--space-3)}
 .tempos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .tempos .ak-chip{padding:8px 0}
 .quick{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
@@ -160,11 +179,11 @@ a{color:var(--accent)}
 </div></nav>
 <div id="sess" role="dialog" aria-modal="true" aria-label="Practice session"><div class="in" id="sessIn"></div></div>
 <div id="toast" aria-live="polite"><span class="ak-toast" id="toastT"></span></div>
-<script src="songs.js?v=3"></script>
-<script src="engine.js?v=3"></script>
+<script src="songs.js?v=4"></script>
+<script src="engine.js?v=4"></script>
 <script>
 'use strict';
-const BUILD = 'v3';
+const BUILD = 'v4';
 const KEY = 'gt_data', THEME = 'gt_theme', SAMPLE_BASE = 'samples/guitar/';
 const W = window, E = W.GuitarEngine, SONG = W.SONGS[0];
 const TEMPOS = [52, 56, 60, 64, 68, 72];
@@ -268,28 +287,70 @@ function dotStrip() {
   return '<div class="ak-dots" aria-label="' + n + ' of the last 7 days">' + w.map((x) => '<span class="ak-dot' + (x.on ? ' g' : '') + (x.today ? ' t' : '') + '"></span>').join('') +
     '<span class="n">' + n + ' of 7 days</span></div>';
 }
-function diagram(name) {
+function diagram(name, small) {
   const sh = SONG.shapes[name]; if (!sh) return '';
-  const x0 = 10, y0 = 16, dx = 9, dy = 14, h = dy * 4, anchor = (s, f) => f === 3 && s >= 4 && sh.f[4] === 3 && sh.f[5] === 3;
+  const x0 = 10, y0 = 16, dx = 10, dy = 14, h = dy * 4, anchor = (s, f) => f === 3 && s >= 4 && sh.f[4] === 3 && sh.f[5] === 3;
   let g = '<line class="cd-nut" x1="' + x0 + '" y1="' + y0 + '" x2="' + (x0 + dx * 5) + '" y2="' + y0 + '"/>';
   for (let i = 0; i < 6; i++) g += '<line class="cd-grid" x1="' + (x0 + i * dx) + '" y1="' + y0 + '" x2="' + (x0 + i * dx) + '" y2="' + (y0 + h) + '"/>';
   for (let j = 1; j <= 4; j++) g += '<line class="cd-grid" x1="' + x0 + '" y1="' + (y0 + j * dy) + '" x2="' + (x0 + dx * 5) + '" y2="' + (y0 + j * dy) + '"/>';
   sh.f.forEach((f, s) => {
-    const x = x0 + s * dx;
+    const x = x0 + s * dx, fin = sh.fg ? sh.fg[s] : 0;
     if (f < 0) g += '<path class="cd-mute" d="M' + (x - 3) + ' 5l6 6M' + (x + 3) + ' 5l-6 6"/>';
     else if (f === 0) g += '<circle class="cd-open" cx="' + x + '" cy="8" r="3"/>';
-    else g += '<circle class="' + (anchor(s, f) ? 'cd-anchor' : 'cd-dot') + '" cx="' + x + '" cy="' + (y0 + (f - 0.5) * dy) + '" r="3.6"/>';
+    else {
+      const a = anchor(s, f), cy = y0 + (f - 0.5) * dy;
+      g += '<circle class="' + (a ? 'cd-anchor' : 'cd-dot') + '" cx="' + x + '" cy="' + cy + '" r="4.6"/>';
+      if (fin) g += '<text class="cd-fn' + (a ? ' a' : '') + '" x="' + x + '" y="' + (cy + 2.5) + '">' + fin + '</text>';
+    }
   });
-  return '<svg class="cd" viewBox="0 0 64 80" role="img" aria-label="' + esc(label(name)) + ' chord: ' + sh.f.map((f) => f < 0 ? 'x' : f).join(' ') + '">' + g + '</svg>';
+  const fingers = sh.fg ? ', fingers ' + sh.fg.map((x) => x || '-').join(' ') : '';
+  return '<svg class="cd' + (small ? ' sm' : '') + '" viewBox="0 0 70 80" role="img" aria-label="' + esc(label(name)) + ' chord: frets ' + sh.f.map((f) => f < 0 ? 'x' : f).join(' ') + fingers + '">' + g + '</svg>';
 }
-function barGrid(from, to, scope) {
+/* ---------- the tab: drawn from the same plan the band plays ---------- */
+const TB = { w: 160, pad: 12, top: 9, gap: 9.5 };
+function tbY(s) { return TB.top + (5 - s) * TB.gap; }            /* high e on top, low E at the bottom, as in the PDF */
+function tbX(beat) { return TB.pad + beat * (TB.w - 2 * TB.pad) / 4; }
+function tabSVG(barNo, opts) {
+  const pl = E.plan(SONG, barNo, barNo, opts);
+  let g = '';
+  for (let s = 0; s < 6; s++) g += '<line class="tb-line" x1="2" y1="' + tbY(s) + '" x2="' + (TB.w - 2) + '" y2="' + tbY(s) + '"/>';
+  g += '<line class="tb-bar" x1="' + (TB.w - 1) + '" y1="' + tbY(5) + '" x2="' + (TB.w - 1) + '" y2="' + tbY(0) + '"/>';
+  pl.steps.forEach((ev) => {
+    const x = tbX(ev.beat), notes = E.stepNotes(SONG, ev);
+    if (ev.kind === 'pick') {
+      notes.forEach((n) => {
+        const fret = n.m - E.OPEN[n.s], y = tbY(n.s);
+        g += '<rect class="tb-knock" x="' + (x - 4.5) + '" y="' + (y - 5) + '" width="9" height="10"/><text class="tb-num" x="' + x + '" y="' + (y + 3.5) + '">' + fret + '</text>';
+      });
+      return;
+    }
+    const st = ev.step, up = st.d !== 'D', hit = up ? notes.slice(Math.max(0, notes.length - 4)) : notes;
+    const lo = Math.min.apply(null, hit.map((n) => n.s)), hi = Math.max.apply(null, hit.map((n) => n.s));
+    /* the path across the strings, as in the PDF: a down-strum runs low to high (arrow up) */
+    const yFrom = up ? tbY(hi) - 1.5 : tbY(lo) + 1.5, yTo = up ? tbY(lo) + 3 : tbY(hi) - 3, dir = yTo < yFrom ? -1 : 1;
+    g += '<line class="tb-arrow' + (st.m ? ' m' : '') + '" x1="' + x + '" y1="' + yFrom + '" x2="' + x + '" y2="' + (yTo - dir * 3) + '"/>' +
+      '<path class="tb-head' + (st.m ? ' m' : '') + '" d="M' + (x - 2.6) + ' ' + (yTo - dir * 4) + 'L' + x + ' ' + yTo + 'L' + (x + 2.6) + ' ' + (yTo - dir * 4) + 'Z"/>';
+    if (st.m) g += '<text class="tb-x" x="' + x + '" y="' + (tbY(0) + 8) + '">×</text>';
+    if (st.r) g += '<text class="tb-ring" x="' + (x + 6) + '" y="' + (tbY(2) + 3) + '">let ring</text>';
+  });
+  for (let b = 0; b < 4; b++) g += '<text class="tb-beat" x="' + tbX(b) + '" y="' + (tbY(0) + 16) + '">' + (b + 1) + '</text>';
+  return '<svg class="tb" viewBox="0 0 ' + TB.w + ' ' + (tbY(0) + 19) + '" role="img" aria-label="Bar ' + barNo + ' tab">' + g + '</svg>';
+}
+/* bars as tab, two per row on a phone; a fingered diagram wherever the chord changes */
+function tabGrid(from, to, scope, opts) {
+  opts = opts || { strum: D.set.strum, verse: D.set.verse };
   const bars = E.flatBars(SONG).filter((b) => b.no >= from && b.no <= to);
-  return '<div class="bars">' + bars.map((b) => {
-    const names = b.spans.map((sp) => label(sp.chord)).join(' · ');
-    const st = b.spans.some((sp) => sp.style === 'fill') ? 'fill' : (b.spans[0].style === 'ring' ? 'ring' : '');
-    return '<div class="barc" data-bar="' + b.no + '" data-scope="' + scope + '"><i>' + b.no + '</i>' + esc(names) + (st ? '<span class="st">' + st + '</span>' : '') + '</div>';
+  const shown = (sp) => (sp.style === 'pick' && opts.verse === 'simple') ? ((SONG.shapes[sp.chord] && SONG.shapes[sp.chord].simple) || sp.chord) : sp.chord;
+  let prev = null;
+  return '<div class="tabs">' + bars.map((b) => {
+    const heads = b.spans.map((sp) => {
+      const c = shown(sp), isNew = c !== prev; prev = c;
+      return '<div class="tb-ch"><b>' + esc(label(c)) + '</b>' + (isNew ? diagram(c, true) : '') + '</div>';
+    }).join('');
+    return '<div class="tabbar" data-bar="' + b.no + '" data-scope="' + scope + '"><i>' + b.no + '</i><div class="tb-heads">' + heads + '</div>' + tabSVG(b.no, opts) + '</div>';
   }).join('') + '</div>';
 }
+function tabLegend() { return '<div class="cap tb-legend">Arrows show the strum’s path, as in your PDF: <b>up = down-strum</b>, down = up-strum, × = muted. Numbers in the dots are fingers.</div>'; }
 function playBtns(scope, extra) {
   const on = playing && playing.scope === scope;
   return on ? '<button class="ak-btn" data-act="stop">' + ico('stop') + 'Stop</button>'
@@ -340,12 +401,12 @@ function viewSong() {
       '<div class="lbl">Chorus strum</div>' + segs('strumset', [['starter', 'Starter'], ['tab', 'Tab pattern']], D.set.strum) +
       '<div class="lbl">Intro and verse</div>' + segs('verseset', [['pick', 'Picking'], ['simple', 'Simple strum']], D.set.verse) +
       '<div class="cap" style="margin-top:6px">' + (D.set.verse === 'simple' ? esc(simple) + '. Swap back to picking when you can.' : 'Picking too much for now? Simple strum plays G, Em7, C and D.') + '</div>' +
-      '<div class="ak-btns gap-top">' + playBtns('all') + '</div>' +
+      '<div class="ak-btns gap-top">' + playBtns('all') + '</div>' + tabLegend() +
     '</section>' +
     SONG.sections.map((s) => {
       const st = partStatus(s.id);
       return '<section class="ak-card"><div class="split"><div><div class="ak-card-h">' + esc(s.name) + '</div><div class="ak-card-s">Bars ' + s.first + '–' + lastBar(s) + ' · ' + (s.style === 'pick' ? 'picked' : 'strummed') + (s.note ? '. ' + esc(s.note) : '') + '</div></div></div>' +
-        barGrid(s.first, lastBar(s), 'sec-' + s.id) +
+        tabGrid(s.first, lastBar(s), 'sec-' + s.id) +
         '<div class="ak-btns">' + playBtns('sec-' + s.id) + '</div>' +
         (s.same ? '<div class="cap gap-top">Same as ' + esc(sec(s.same).name) + ': ' + STATUS[st] + '.</div>'
           : '<div class="gap-top">' + segs('part-' + s.id, STATUS.map((n, i) => [i, n]), st, (v) => v === 2 ? 'good' : '') + '</div>') +
@@ -361,7 +422,7 @@ function drillCard(def) {
   const lv = def.strum ? '<div class="cap">' + (s.level === 0 ? 'Stage 1 of 2: Starter pattern' : 'Stage 2 of 2: the tab pattern') + '</div>' : '';
   return '<section class="ak-card"><div class="split"><div class="ak-card-h">' + esc(def.name) + '</div>' + (s.done ? '<span class="ak-tag good">Done</span>' : '') + '</div>' +
     '<div class="small" style="margin-top:4px">' + esc(def.what) + '</div><div class="cap" style="margin-top:4px">' + esc(def.why) + '</div>' +
-    barGrid(def.from, def.to, 'drill-' + def.id) + lv +
+    tabGrid(def.from, def.to, 'drill-' + def.id, { strum: drillPattern(def.id), verse: 'pick' }) + lv +
     '<div class="ladder" aria-label="Tempo ladder">' + r.map((b, i) => (i ? '<span class="rung-sep">›</span>' : '') + '<span class="rung' + (s.done || b < s.bpm ? ' passed' : (b === s.bpm ? ' cur' : '')) + '">' + b + '</span>').join('') + '</div>' +
     (s.done ? '<div class="cap">Clean at ' + GOAL + '. Play it now and then to keep it.</div>'
       : '<div class="cap">Now: <span class="num">' + s.bpm + '</span> bpm · ' + c + ' of 2 clean runs</div>') +
@@ -371,7 +432,7 @@ function drillCard(def) {
 }
 function viewDrills() {
   return '<div class="stack">' + header(SONG.drills.length + ' drills · about 3 minutes each', 'Drills') +
-    '<div class="cap">Loop the drill with the band. Two clean runs at a tempo move you up one step.</div>' +
+    '<div class="cap">Loop the drill with the band. Two clean runs at a tempo move you up one step.</div>' + tabLegend() +
     SONG.drills.map(drillCard).join('') + '</div>';
 }
 function viewMore() {
@@ -400,8 +461,7 @@ function viewSess() {
   return '<div class="stack">' + header('Block ' + (sess.i + 1) + ' of 3 · ' + b.min + ' min', b.title) +
     '<div class="steps3">' + sess.blocks.map((x, i) => '<span class="' + (i < sess.i ? 'done' : i === sess.i ? 'cur' : '') + '"></span>').join('') + '</div>' +
     '<div class="timer' + (left ? '' : ' up') + '" id="sessTimer">' + (left ? Math.floor(left / 60) + ':' + pad(left % 60) : 'Time') + '</div>' +
-    '<section class="ak-card"><div class="small">' + esc(b.sub) + '</div>' + barGrid(tg.from, Math.min(tg.to, tg.from + 15), 'sess') +
-      (tg.to > tg.from + 15 ? '<div class="cap">…to bar ' + tg.to + '</div>' : '') +
+    '<section class="ak-card"><div class="small">' + esc(b.sub) + '</div>' + tabGrid(tg.from, tg.to, 'sess', { strum: tg.strum || D.set.strum, verse: D.set.verse }) +
       '<div class="cap">Tempo <span class="num">' + tg.bpm + '</span>' + (b.kind === 'drill' ? ' (this drill’s step)' : '') + '</div>' +
       '<div class="ak-btns gap-top">' + playBtns('sess', ' data-sess="1"') + '</div>' +
       (b.kind === 'drill' && !st.done ? '<div class="lbl gap-top">How was that run?</div><div class="ak-segs"><button class="ak-seg" data-act="drilllog" data-id="' + b.id + '" data-ok="1">Clean</button><button class="ak-seg" data-act="drilllog" data-id="' + b.id + '" data-ok="0">Not yet</button></div><div class="cap" style="margin-top:6px">' + cleansNow(b.id) + ' of 2 clean at ' + st.bpm + '.</div>' : '') +
@@ -436,9 +496,23 @@ function startPlay(scope, loop) {
   playing = { scope };
   E.play({ song: SONG, from: r.from, to: r.to, bpm: r.bpm, loop: !!loop, countIn: true,
     opts: { strum: r.strum || D.set.strum, verse: D.set.verse },
-    onBar: (n) => { document.querySelectorAll('.barc.now').forEach((x) => x.classList.remove('now')); document.querySelectorAll('.barc[data-scope="' + scope + '"][data-bar="' + n + '"]').forEach((x) => x.classList.add('now')); },
-    onEnd: () => { playing = null; document.querySelectorAll('.barc.now').forEach((x) => x.classList.remove('now')); render(); } });
+    onBar: (n) => follow(scope, n),
+    onEnd: () => { playing = null; document.querySelectorAll('.tabbar.now').forEach((x) => x.classList.remove('now')); render(); } });
   render();
+}
+/* light up the bar being played and keep it on screen: hands stay on the guitar */
+function follow(scope, n) {
+  document.querySelectorAll('.tabbar.now').forEach((x) => x.classList.remove('now'));
+  const el = document.querySelector('.tabbar[data-scope="' + scope + '"][data-bar="' + n + '"]'); if (!el) return;
+  el.classList.add('now');
+  /* scroll once per row: when the playing bar leaves the reading zone, bring its row to the top
+     fifth, so the rows that come next are visible underneath */
+  const r = el.getBoundingClientRect(), h = window.innerHeight;
+  if (r.top < h * 0.08 || r.bottom > h * 0.9) {
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.style.scrollMarginTop = Math.round(h * 0.18) + 'px';   /* works for the page and the session screen alike */
+    el.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  }
 }
 function stopPlay() { E.stop(); playing = null; render(); }
 function openSession() {
@@ -523,7 +597,7 @@ function wire() {
 
 W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, unmarkDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillPattern,
   nextPart, partStatus, setPart, topRange, solidCount, blocks, mergeIn, todayStr, setNow: (d) => { NOW = d; },
-  views: { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore, sess: () => viewSess(), barGrid, diagram },
+  views: { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore, sess: () => viewSess(), tabGrid, tabSVG, diagram },
   setSess: (s) => { sess = s; }, SONG };
 if (!W.__TEST__) {
   load(); wire(); render();
