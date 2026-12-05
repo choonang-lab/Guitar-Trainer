@@ -81,8 +81,13 @@
 
   /* ---------- audio (from SheetPlayer v12) ---------- */
   let ac = null, master = null, busIn = null, toneNodes = null, GUITAR = 'synth';
+  /* iPhone: Web Audio follows the ring/silent switch unless the page says it is playback audio */
+  function playbackSession() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  }
   function audio() {
     if (ac) return;
+    playbackSession();
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
     master = ac.createGain(); master.gain.value = 1.6; master.connect(comp); comp.connect(ac.destination);
@@ -230,12 +235,40 @@
   /* ---------- transport: schedule bar by bar, loop without a gap ---------- */
   let run = null;
   function stop() {
+    pending = null;
     if (run) { clearInterval(run.timer); run.timers.forEach(clearTimeout); const cb = run.onEnd; run = null; if (cb) cb(); }
     silenceAll();
   }
+  /* Older iPhones (no navigator.audioSession): a silent looping <audio> element, started in the tap,
+     moves the page into the playback category so the band is heard with the switch on silent. */
+  let silentEl = null;
+  function silentLoop() {
+    if (silentEl || (typeof navigator !== 'undefined' && navigator.audioSession) || typeof Audio === 'undefined') return;
+    const n = 4000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    silentEl = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    silentEl.loop = true; silentEl.setAttribute('playsinline', '');
+    const p = silentEl.play(); if (p && p.catch) p.catch(() => {});
+  }
+  /* call inside a tap: unlocks audio, and restarts it from 'suspended' or iOS's 'interrupted' */
+  function wake() {
+    audio(); playbackSession(); silentLoop();
+    if (ac.state === 'running') return Promise.resolve();
+    let p; try { p = ac.resume(); } catch (e) { p = null; }
+    return Promise.race([p || Promise.resolve(), new Promise((r) => setTimeout(r, 800))]).catch(() => {});
+  }
+  let pending = null;
   function play(o) {
-    audio(); if (ac.state === 'suspended') ac.resume();
     stop();
+    const token = {}; pending = token;
+    const woke = wake();
+    if (ac.state === 'running') return start(o);
+    woke.then(() => { if (pending === token) start(o); });
+  }
+  function start(o) {
+    pending = null;
     const song = o.song, spb = 60 / (o.bpm || song.bpm), LOOK = 0.35;
     const pl = plan(song, o.from, o.to, o.opts);
     const loopBeats = pl.beats; if (!loopBeats) return;
@@ -275,11 +308,17 @@
     }
   }
 
+  /* back from the background with a loop running: iOS may have interrupted the audio */
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} }
+  });
+
   const api = {
     flatBars, plan, stepNotes, shapeMidis, patternFor, OPEN,
     preload, play, stop,
     isPlaying: () => !!run,
-    unlock: () => { audio(); if (ac.state === 'suspended') ac.resume(); },
+    unlock: () => { wake(); },
+    state: () => (ac ? ac.state : 'none'),
     /* for verification only */
     debug: () => ({
       guitar: GUITAR, samples: Object.keys(SAMPLES).length, ctx: ac,

@@ -180,6 +180,13 @@ eq(G.drillState('anchor').hist.length, phone.drills.anchor.hist.length + 1, 'his
 G.mergeIn(file); eq(G.drillState('anchor').hist.length, phone.drills.anchor.hist.length + 1, 'restoring twice adds nothing');
 let threw = false; try { G.mergeIn({ hello: 1 }); } catch (e) { threw = true; } ok(threw, 'restore rejects a file that is not a backup');
 
+/* ---------- iPhone audio: plays with the silent switch on, recovers from interruptions ---------- */
+const eng = fs.readFileSync(path.join(dir, 'engine.js'), 'utf8');
+ok(/audioSession\.type = 'playback'/.test(eng), 'engine asks iOS for playback audio (ignores the silent switch)');
+ok(/silentLoop\(\)/.test(eng) && /audio\/wav/.test(eng), 'engine has the silent-loop fallback for older iPhones');
+ok(/ac\.state === 'running'/.test(eng) && !/ac\.state === 'suspended'/.test(eng), 'engine restarts audio from any non-running state (iOS interrupted too)');
+ok(typeof E.state === 'function' && E.state() === 'none', 'engine state readable, no audio created at load');
+
 /* ---------- release markers move together ---------- */
 const build = html.match(/const BUILD = 'v(\d+)'/)[1];
 const cache = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8').match(/const CACHE = 'gt-v(\d+)'/)[1];

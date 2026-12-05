@@ -2,7 +2,7 @@
    Bump CACHE together with BUILD (and the ?v= script URLs) in index.html on every release.
    Pages and scripts: network-first (fresh online, cached offline).
    Guitar samples and icons never change: cache-first, so they download once. */
-const CACHE = 'gt-v1';
+const CACHE = 'gt-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
