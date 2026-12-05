@@ -160,11 +160,11 @@ a{color:var(--accent)}
 </div></nav>
 <div id="sess" role="dialog" aria-modal="true" aria-label="Practice session"><div class="in" id="sessIn"></div></div>
 <div id="toast" aria-live="polite"><span class="ak-toast" id="toastT"></span></div>
-<script src="songs.js?v=2"></script>
-<script src="engine.js?v=2"></script>
+<script src="songs.js?v=3"></script>
+<script src="engine.js?v=3"></script>
 <script>
 'use strict';
-const BUILD = 'v2';
+const BUILD = 'v3';
 const KEY = 'gt_data', THEME = 'gt_theme', SAMPLE_BASE = 'samples/guitar/';
 const W = window, E = W.GuitarEngine, SONG = W.SONGS[0];
 const TEMPOS = [52, 56, 60, 64, 68, 72];
@@ -186,6 +186,8 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
 function markDay() { D.days[todayStr()] = 1; save(); }
+/* undo: a cleared day is stored as null, so restoring an old backup can't bring it back */
+function unmarkDay() { D.days[todayStr()] = null; save(); }
 function weekDots() {
   const t = now(), out = [];
   for (let i = 6; i >= 0; i--) { const d = dayStr(addDays(t, -i)); out.push({ d, on: !!D.days[d], today: i === 0 }); }
@@ -322,7 +324,8 @@ function viewToday() {
     '</section>' +
     '<section class="ak-card"><div class="split"><div class="ak-card-h">This week</div>' + (played ? '<span class="ak-tag good">Played today</span>' : '') + '</div>' +
       '<div class="gap-top">' + dotStrip() + '</div>' +
-      (played ? '' : '<button class="ak-btn ghost gap-top" data-act="pdfday">I played from the PDF today</button>') +
+      (played ? '<div class="quick gap-top"><span class="cap">Ticked by mistake?</span><button class="ak-btn ghost" data-act="unday">Undo today</button></div>'
+        : '<button class="ak-btn ghost gap-top" data-act="pdfday">I played from the PDF today</button>') +
     '</section>' +
     '<section class="ak-card"><div class="ak-card-h">Your song so far</div><div class="ak-card-s">' + solidCount() + ' of ' + SONG.learnOrder.length + ' parts solid</div><div class="gap-top">' +
       SONG.learnOrder.map((id) => { const st = partStatus(id); return '<div class="ak-row split"><span class="ak-row-l">' + esc(sec(id).name) + '</span><span class="ak-tag ' + (st === 2 ? 'good' : st === 1 ? '' : 'plain') + '">' + STATUS[st] + '</span></div>'; }).join('') +
@@ -461,7 +464,7 @@ function setTheme(v) {
 function mergeIn(o) {
   if (!o || o.v !== 1 || typeof o.days !== 'object') throw new Error('Not a Guitar Trainer backup');
   let n = 0;
-  Object.keys(o.days || {}).forEach((d) => { if (!D.days[d]) { D.days[d] = 1; n++; } });
+  Object.keys(o.days || {}).forEach((d) => { if (o.days[d] && !(d in D.days)) { D.days[d] = 1; n++; } });   /* the phone wins, an undone day included */
   Object.keys(o.parts || {}).forEach((k) => { D.parts[k] = Math.max(D.parts[k] || 0, o.parts[k] || 0); });
   Object.keys(o.drills || {}).forEach((k) => {
     const a = D.drills[k], b = o.drills[k]; if (!b) return;
@@ -499,6 +502,7 @@ function wire() {
     if (a === 'session') return openSession();
     if (a === 'quick') { markDay(); toast('Logged today'); return startPlay('top', false); }
     if (a === 'pdfday') { markDay(); toast('Logged today'); return render(); }
+    if (a === 'unday') { unmarkDay(); toast('Today cleared'); return render(); }
     if (a === 'songbpm') { D.set.bpm = +t.dataset.bpm; save(); return render(); }
     if (a === 'strumset') { D.set.strum = t.dataset.v; save(); return render(); }
     if (a === 'verseset') { D.set.verse = t.dataset.v; save(); return render(); }
@@ -517,7 +521,7 @@ function wire() {
   });
 }
 
-W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillPattern,
+W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, unmarkDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillPattern,
   nextPart, partStatus, setPart, topRange, solidCount, blocks, mergeIn, todayStr, setNow: (d) => { NOW = d; },
   views: { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore, sess: () => viewSess(), barGrid, diagram },
   setSess: (s) => { sess = s; }, SONG };

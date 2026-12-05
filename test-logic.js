@@ -151,6 +151,17 @@ G.setNow(new Date(2026, 11, 7, 9, 0));
 const w = G.weekDots();
 eq(w.length, 7, '7 dots'); ok(w[4].on && !w[6].on && w[6].today, 'Saturday logged, Monday is today and empty');
 
+/* undo today */
+G.setNow(new Date(2026, 11, 8, 9, 0)); G.markDay();
+ok(/Undo today/.test(G.views.today()) && !/I played from the PDF today/.test(G.views.today()), 'a ticked day offers Undo today');
+G.unmarkDay();
+ok(!G.weekDots()[6].on && G.D.days['2026-12-08'] === null, 'undo clears today and leaves a tombstone');
+ok(/I played from the PDF today/.test(G.views.today()) && !/Undo today/.test(G.views.today()), 'after undo, the tick button is back');
+G.mergeIn({ v: 1, days: { '2026-12-08': 1 }, parts: {}, drills: {} });
+ok(G.D.days['2026-12-08'] === null, 'restoring an old backup does not bring an undone day back');
+G.markDay(); ok(G.weekDots()[6].on, 'ticking again after undo works');
+G.setNow(new Date(2026, 11, 7, 9, 0));
+
 /* screens render without holes */
 ['today', 'song', 'drills', 'more'].forEach((v) => {
   const out = G.views[v]();
