@@ -1,0 +1,194 @@
+/* Offline harness for Guitar Trainer: node test-logic.js  (must print ALL GREEN) */
+'use strict';
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const dir = __dirname;
+let pass = 0, fail = 0;
+function ok(c, m) { if (c) pass++; else { fail++; console.log('FAIL', m); } }
+function eq(a, b, m) { ok(JSON.stringify(a) === JSON.stringify(b), m + ' — got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b)); }
+
+const SONGS = require('./songs.js'), E = require('./engine.js');
+const S = SONGS[0];
+
+/* ---------- song data matches the PDF's structure ---------- */
+let expect = 1;
+S.sections.forEach((s) => { eq(s.first, expect, s.id + ' starts where the last section ended'); expect = s.first + s.bars.length; });
+eq(expect - 1, 85, 'the song is 85 bars, like the PDF');
+const bars = E.flatBars(S);
+eq(bars.map((b) => b.no), Array.from({ length: 85 }, (_, i) => i + 1), 'bars numbered 1–85 in order');
+const STYLES = ['pick', 'strum', 'fill', 'ring'];
+bars.forEach((b) => b.spans.forEach((sp) => {
+  ok(!!S.shapes[sp.chord], 'bar ' + b.no + ': shape for ' + sp.chord);
+  ok(STYLES.includes(sp.style), 'bar ' + b.no + ': known style ' + sp.style);
+}));
+bars.forEach((b) => eq(b.spans.reduce((a, sp) => a + (sp.b1 - sp.b0), 0), 4, 'bar ' + b.no + ' has 4 beats'));
+const chordsOf = (from, to) => bars.filter((b) => b.no >= from && b.no <= to).map((b) => b.spans.map((s) => s.chord).join(' '));
+eq(chordsOf(21, 28), ['G', 'G', 'Em7', 'Em7', 'Cadd9', 'Bm7 E7', 'Am7', 'D'], 'chorus bars 21–28 as in the tab');
+eq(chordsOf(37, 44), ['G', 'G', 'Em7', 'Em7', 'Cadd9', 'Cadd9', 'Dsus4', 'D'], 'interlude bars 37–44 as in the tab');
+eq(chordsOf(5, 12), ['G6add9', 'G6add9', 'Em7v', 'Em7v', 'Em7/G', 'Em7/G', 'G6/A', 'G6/A'], 'verse bars 5–12 as in the tab');
+eq(chordsOf(20, 20), ['G6/A D'], 'bar 20 ends on D for two beats');
+eq(chordsOf(85, 85), ['G'], 'bar 85 is the final G');
+eq(chordsOf(61, 76), chordsOf(21, 36), 'chorus 2 = chorus');
+eq(bars.filter((b) => b.no >= 53 && b.no <= 60).map((b) => b.spans[0].style), Array(8).fill('strum'), 'verse 2 is strummed from bar 53');
+eq(bars.filter((b) => b.no >= 45 && b.no <= 51).map((b) => b.spans[0].style), Array(7).fill('pick'), 'verse 2 is picked to bar 52');
+
+/* ---------- shapes: frets as in the tab's diagrams, notes as music theory says ---------- */
+const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+const tones = (r, ints) => ints.map((i) => (PC[r] + i) % 12).sort((a, b) => a - b);
+const THEORY = {   /* exact pitch-class sets */
+  G: tones('G', [0, 4, 7]), C: tones('C', [0, 4, 7]), D: tones('D', [0, 4, 7]),
+  Em7: tones('E', [0, 3, 7, 10]), Em7v: tones('E', [0, 3, 7, 10]), E7: tones('E', [0, 4, 7, 10]), Am7: tones('A', [0, 3, 7, 10]),
+  Cadd9: tones('C', [0, 2, 4, 7]), Dsus4: tones('D', [0, 5, 7]), G6add9: tones('G', [0, 2, 4, 7, 9])
+};
+/* the tab's own names for three voicings that are not textbook: checked against their real notes */
+const TAB_NAMED = {
+  'Em7/G': tones('G', [0, 4, 5, 7, 9]),       /* 330000 = G C D G B E: G, B, C, D, E */
+  'G6/A': tones('G', [0, 2, 4, 7, 9]),        /* x00000: G6add9 over the open A */
+  Bm7: tones('B', [0, 3, 8, 10])              /* x20233: B D A + the anchored D and G (tab keeps the anchor) */
+};
+const pcs = (name) => [...new Set(E.shapeMidis(S.shapes[name]).map((n) => n.m % 12))].sort((a, b) => a - b);
+Object.keys(S.shapes).forEach((n) => {
+  const want = THEORY[n] || TAB_NAMED[n];
+  ok(!!want, 'theory entry for ' + n);
+  if (want) eq(pcs(n), want, n + ' sounds the right notes');
+  E.shapeMidis(S.shapes[n]).forEach((x) => ok(x.m >= 40 && x.m <= 69, n + ' within the first 5 frets'));
+  const sh = S.shapes[n];
+  if (sh.pinch) sh.pinch.forEach((s) => ok(sh.f[s] >= 0, n + ': pinch string ' + s + ' is played'));
+  if (sh.simple) ok(!!S.shapes[sh.simple], n + ': simple stand-in ' + sh.simple + ' has a shape');
+});
+eq(S.shapes.G.f, [3, 2, 0, 0, 3, 3], 'G = 320033 (tab diagram)');
+eq(S.shapes.Bm7.f, [-1, 2, 0, 2, 3, 3], 'Bm7 = x20233, no barre (tab diagram)');
+['G', 'Em7', 'Cadd9', 'Bm7', 'Dsus4'].forEach((n) => eq(S.shapes[n].f.slice(4), [3, 3], n + ' keeps the anchor on B and e at fret 3'));
+
+/* ---------- the band: patterns land where the tab puts them ---------- */
+const P = (from, to, o) => E.plan(S, from, to, o || {});
+const notesAt = (pl, i) => E.stepNotes(S, pl.steps[i]).map((n) => n.m);
+let pl = P(1, 2);
+eq(pl.steps.length, 16, 'intro: 8 picked notes per bar');
+eq(notesAt(pl, 0), [43, 50], 'bar 1 beat 1: thumb G2 + D3');
+eq([1, 2, 3].map((i) => notesAt(pl, i)[0]), [55, 55, 55], 'bar 1: three open G strings');
+eq([5, 6, 7].map((i) => notesAt(pl, i)[0]), [54, 54, 54], 'bar 1: three F# (D string, fret 4)');
+eq([13, 14, 15].map((i) => notesAt(pl, i)[0]), [57, 57, 57], 'bar 2: three A (G string, fret 2)');
+eq(pl.steps.map((s) => s.beat), [0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5], 'picked eighth notes, evenly');
+pl = P(7, 7); eq(notesAt(pl, 0), [40, 47], 'Em7 verse pinch: E2 + B2');
+pl = P(9, 9); eq(notesAt(pl, 0), [43, 48], 'Em7/G pinch: G2 + C3');
+pl = P(11, 11); eq(notesAt(pl, 0), [45, 50], 'G6/A pinch: A2 + D3');
+pl = P(6, 6); eq(notesAt(pl, 5)[0], 57, 'even verse bar answers with A');
+pl = P(20, 20);
+eq(pl.steps.filter((s) => s.kind === 'pick').map((s) => s.beat), [0, .5, 1, 1.5], 'bar 20: picking for two beats');
+eq(pl.steps.filter((s) => s.chord === 'D').map((s) => s.beat), [2, 2.5, 2.75, 3, 3.5, 3.75], 'bar 20: the D fill from beat 3');
+ok(pl.steps.filter((s) => s.chord === 'D' && s.step.m).length === 4, 'bar 20: four muted chops');
+pl = P(21, 21, { strum: 'tab' });
+eq(pl.steps.map((s) => s.beat), [0, .5, 1, 1.5, 1.75, 2, 2.25, 2.5, 3.25, 3.5, 3.75], 'tab strum: 11 strokes, nothing on beat 4 (tied)');
+eq(pl.steps.map((s) => s.step.d).join(''), 'DDDDUDUDUDU', 'tab strum directions');
+eq(E.stepNotes(S, pl.steps[1]).map((n) => n.m), [43, 47], 'tab strum: beat 1-and hits only the two bass strings');
+pl = P(21, 21, { strum: 'starter' });
+eq(pl.steps.map((s) => s.beat + s.step.d), ['0D', '1D', '1.5U', '2.5U', '3D', '3.5U'], 'starter strum: down, down-up, up-down-up');
+pl = P(26, 26, { strum: 'tab' });
+ok(pl.steps.every((s) => (s.beat < 2 ? s.chord === 'Bm7' : s.chord === 'E7')), 'bar 26: Bm7 for 2 beats, then E7');
+pl = P(5, 12, { verse: 'simple' });
+eq([...new Set(pl.steps.map((s) => s.chord))], ['G', 'Em7', 'C', 'D'], 'simple strum: G, Em7, C, D');
+ok(pl.steps.every((s) => s.kind === 'strum'), 'simple strum: no picking');
+pl = P(85, 85); eq(pl.steps.length, 1, 'bar 85: one let-ring strum'); ok(pl.steps[0].step.r === 1, 'bar 85 rings');
+pl = P(1, 85, { strum: 'tab' });
+eq(pl.beats, 340, 'whole song: 340 beats');
+ok(pl.steps.every((s, i) => i === 0 || s.beat >= pl.steps[i - 1].beat), 'whole song: steps in time order');
+ok(pl.steps.every((s) => E.stepNotes(S, s).every((n) => n.m >= 40 && n.m <= 76)), 'whole song: every note on a guitar in the first 12 frets');
+ok(pl.steps.every((s) => E.stepNotes(S, s).length > 0), 'whole song: every step sounds');
+S.drills.forEach((d) => {
+  ok(d.from >= 1 && d.to <= 85 && d.from <= d.to, d.id + ': bars exist');
+  ok(d.start < S.bpm && (S.bpm - d.start) % 4 === 0, d.id + ': ladder lands on ' + S.bpm);
+  ok(P(d.from, d.to).steps.length > 0, d.id + ': plays');
+});
+eq(S.learnOrder.slice().sort(), S.sections.filter((s) => !s.same).map((s) => s.id).sort(), 'learn order covers every part once');
+
+/* ---------- app logic (index.html script, no DOM) ---------- */
+const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const store = {};
+const win = { __TEST__: true, SONGS, GuitarEngine: E };
+const ctx = vm.createContext({ window: win, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+  console, Date, Math, JSON, Set, Object, Array, String, Number, setTimeout, clearTimeout, setInterval, clearInterval });
+vm.runInContext(script, ctx);
+const G = win.GT;
+G.setNow(new Date(2026, 11, 5, 9, 0));
+G.load();
+eq(G.todayStr(), '2026-12-05', 'pinned date');
+eq(G.nextDrill(), 'anchor', 'first drill: anchor fingers');
+eq(G.nextPart(), 'interlude', 'first part to learn: the interlude');
+eq(G.topRange(), { from: 1, to: 4, name: 'Intro' }, 'nothing started: from the top = the intro');
+eq(G.blocks().map((b) => b.min), [3, 5, 2], 'session = 3 + 5 + 2 minutes');
+
+/* ladder */
+let st = G.drillState('anchor');
+eq(st.bpm, 56, 'anchor starts at 56');
+G.logDrill('anchor', false); eq(G.drillState('anchor').bpm, 56, 'not yet: same tempo');
+G.logDrill('anchor', true); eq(G.drillState('anchor').bpm, 56, 'one clean: same tempo');
+ok(G.logDrill('anchor', true).indexOf('60') >= 0, 'two clean: up to 60'); eq(G.drillState('anchor').bpm, 60, 'ladder moved');
+eq(G.cleansNow('anchor'), 0, 'clean count resets at the new tempo');
+ok(G.D.days['2026-12-05'] === 1, 'logging a drill counts the day');
+eq(G.nextDrill(), 'strum', 'after anchor today, the next drill is one not yet practised');
+st = G.drillState('anchor'); st.bpm = 72; G.logDrill('anchor', true); G.logDrill('anchor', true);
+ok(G.drillState('anchor').done, 'two clean at 72: anchor done');
+eq(G.drillPattern('strum'), 'starter', 'strum drill starts on the starter pattern');
+G.drillState('strum').bpm = 72; G.logDrill('strum', true); G.logDrill('strum', true);
+eq([G.drillState('strum').level, G.drillState('strum').bpm, G.D.set.strum], [1, 56, 'tab'], 'starter clean at 72: on to the tab pattern from 56');
+eq(G.drillPattern('strum'), 'tab', 'strum drill now plays the tab pattern');
+ok(!G.drillState('strum').done, 'strum drill not done until the tab pattern is clean at 72');
+eq(G.rungs(S.drills[2]), [52, 56, 60, 64, 68, 72], 'bm7e7 ladder rungs');
+
+/* parts */
+G.setPart('chorus', 1);
+eq(G.partStatus('chorus2'), 1, 'chorus 2 follows chorus');
+eq(G.topRange().to, 4, 'from the top stops at the first part not started');
+G.setPart('verse', 1);
+eq(G.topRange(), { from: 1, to: 36, name: 'Chorus' }, 'verse + chorus started: from the top runs to bar 36');
+G.setPart('interlude', 2);
+eq(G.nextPart(), 'chorus', 'solid interlude: next part is the chorus');
+eq(G.solidCount(), 1, 'one part solid');
+
+/* week */
+G.setNow(new Date(2026, 11, 7, 9, 0));
+const w = G.weekDots();
+eq(w.length, 7, '7 dots'); ok(w[4].on && !w[6].on && w[6].today, 'Saturday logged, Monday is today and empty');
+
+/* screens render without holes */
+['today', 'song', 'drills', 'more'].forEach((v) => {
+  const out = G.views[v]();
+  ok(out.length > 200 && !/undefined|NaN|\[object/.test(out), v + ' screen renders cleanly');
+});
+ok(!/[一-鿿]{6,}/.test(G.views.song().replace(S.title, '')), 'song screen carries no lyrics');
+G.blocks().forEach((b, i) => {
+  G.setSess({ blocks: G.blocks(), i, t0: Date.now() });
+  const out = G.views.sess();
+  ok(!/undefined|NaN/.test(out), 'session block ' + (i + 1) + ' renders cleanly');
+});
+G.setSess(null);
+ok(/aria-label="Bm7 chord: x 2 0 2 3 3"/.test(G.views.diagram('Bm7')), 'Bm7 diagram labelled with its frets');
+ok(/cd-anchor/.test(G.views.diagram('G')) && !/cd-anchor/.test(G.views.diagram('E7')), 'anchor dots only where the anchor is');
+
+/* backup merge: keeps the phone's data, adds the file's */
+const phone = JSON.parse(JSON.stringify(G.D));
+const file = { v: 1, days: { '2026-11-30': 1, '2026-12-05': 1 }, parts: { verse: 2, chorus: 0 },
+  drills: { pick: { bpm: 60, level: 0, hist: [{ d: '2026-11-30', bpm: 56, ok: true, lv: 0 }], done: false, last: '2026-11-30' },
+    anchor: { bpm: 56, level: 0, hist: [{ d: '2026-11-29', bpm: 56, ok: true, lv: 0 }], done: false, last: '2026-11-29' } } };
+eq(G.mergeIn(file), 1, 'restore adds the one missing day');
+ok(G.D.days['2026-12-05'] && G.D.days['2026-11-30'], 'days are a union');
+eq([G.D.parts.verse, G.D.parts.chorus], [2, 1], 'parts keep the higher status');
+ok(G.drillState('anchor').done && G.drillState('anchor').bpm === 72, 'restore never lowers a ladder');
+eq(G.drillState('pick').bpm, 60, 'restore brings in a drill the phone lacked');
+eq(G.drillState('anchor').hist.length, phone.drills.anchor.hist.length + 1, 'history merges without duplicates');
+G.mergeIn(file); eq(G.drillState('anchor').hist.length, phone.drills.anchor.hist.length + 1, 'restoring twice adds nothing');
+let threw = false; try { G.mergeIn({ hello: 1 }); } catch (e) { threw = true; } ok(threw, 'restore rejects a file that is not a backup');
+
+/* ---------- release markers move together ---------- */
+const build = html.match(/const BUILD = 'v(\d+)'/)[1];
+const cache = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8').match(/const CACHE = 'gt-v(\d+)'/)[1];
+eq(cache, build, 'sw.js CACHE matches BUILD');
+eq((html.match(/songs\.js\?v=(\d+)/) || [])[1], build, 'songs.js?v matches BUILD');
+eq((html.match(/engine\.js\?v=(\d+)/) || [])[1], build, 'engine.js?v matches BUILD');
+ok(!/#[0-9a-fA-F]{3,6}\b/.test(html.split('</style>')[1].replace(/<meta[^>]*>/g, '')), 'no hard-coded colours outside the stylesheet');
+const samples = fs.readdirSync(path.join(dir, 'samples/guitar')).filter((f) => f.endsWith('.mp3'));
+eq(samples.length, 20, '20 guitar samples'); ok(fs.existsSync(path.join(dir, 'samples/guitar/CREDITS.txt')), 'sample credits present');
+
+console.log(fail ? 'FAILED ' + fail + ' of ' + (pass + fail) : 'ALL GREEN ' + pass + ' passed, 0 failed');
+process.exit(fail ? 1 : 0);

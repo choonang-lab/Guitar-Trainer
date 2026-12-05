@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en" data-domain="music">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guitar Trainer</title>
+<meta name="theme-color" content="#6B3FA0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Guitar">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script id="theme-boot">(function(){try{var t=localStorage.getItem('gt_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<style>
+/* ---------- Personal App Kit: tokens (~/app-kit/tokens.css) ---------- */
+:root {
+  --bg: #ECEEEA; --surface: #FFFFFF; --surface-2: #F5F6F3; --line: #DCE0DB; --line-strong: #C9CFC9;
+  --ink: #15191B; --ink-2: #3A4246; --muted: #61696E; --chip: #EFF1EC; --dot: #D7DBD6;
+  --accent-music: #6B3FA0; --accent-music-soft: #F0E8F7;
+  --accent: var(--accent-music); --accent-soft: var(--accent-music-soft); --on-accent: #FFFFFF;
+  --good: #2E7D4F; --good-soft: #E0F1E6; --warn: #8F6300; --warn-soft: #FAEFD2; --bad: #B4472F; --bad-soft: #F8E4DD;
+  --shadow: rgba(0,0,0,.18);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px;
+  --radius-sm: 7px; --radius-md: 12px; --radius-lg: 16px; --radius-pill: 999px;
+  --content-max: 560px; --tap-min: 44px; --dot-size: 12px;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111514; --surface: #1A1F1D; --surface-2: #232A27; --line: #2F3633; --line-strong: #434C48;
+  --ink: #E7ECE9; --ink-2: #C4CCC8; --muted: #9AA4A0; --chip: #262D2A; --dot: #3A413E;
+  --accent-music: #B59BE0; --accent-music-soft: #2A2138; --on-accent: #10110F;
+  --good: #6FC892; --good-soft: #1A3023; --warn: #E3B755; --warn-soft: #332912; --bad: #EA8D76; --bad-soft: #3A211B;
+  --shadow: rgba(0,0,0,.5);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #111514; --surface: #1A1F1D; --surface-2: #232A27; --line: #2F3633; --line-strong: #434C48;
+  --ink: #E7ECE9; --ink-2: #C4CCC8; --muted: #9AA4A0; --chip: #262D2A; --dot: #3A413E;
+  --accent-music: #B59BE0; --accent-music-soft: #2A2138; --on-accent: #10110F;
+  --good: #6FC892; --good-soft: #1A3023; --warn: #E3B755; --warn-soft: #332912; --bad: #EA8D76; --bad-soft: #3A211B;
+  --shadow: rgba(0,0,0,.5);
+  color-scheme: dark;
+}
+[data-domain="music"] { --accent: var(--accent-music); --accent-soft: var(--accent-music-soft); }
+
+/* ---------- Personal App Kit: components (~/app-kit/components.css) ---------- */
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=JetBrains+Mono:wght@500&display=swap");
+.ak{font-family:var(--font-body);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;font-size:16px;line-height:1.45}
+.ak *{box-sizing:border-box}
+.ak :where(button,select,input){font:inherit;color:inherit}   /* :where = zero specificity, so .ak-btn keeps its on-accent text */
+.ak-header{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2) 2px var(--space-2)}
+.ak-eyebrow{font-size:13px;color:var(--muted);letter-spacing:.02em}
+.ak-title{font-family:var(--font-display);font-weight:800;font-size:28px;line-height:1.15;margin:0}
+.ak-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-4)}
+.ak-card-h{font-weight:800;font-size:17px;line-height:1.3}
+.ak-card-s{font-size:13px;color:var(--muted);margin-top:2px}
+.ak-row{padding:10px 0;border-top:1px solid var(--line)}
+.ak-row:first-child{border-top:0}
+.ak-row-l{font-weight:600}
+.ak-row-s{font-size:13px;color:var(--muted)}
+.ak-btns{display:flex;gap:var(--space-2);flex-wrap:wrap}
+.ak-btn{min-height:var(--tap-min);padding:10px 16px;border-radius:var(--radius-md);border:0;background:var(--accent);color:var(--on-accent);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ak-btn.ghost{background:var(--chip);color:var(--ink);border:1px solid var(--line-strong)}
+.ak-btn.danger{background:var(--bad-soft);color:var(--bad);border:1px solid var(--bad)}
+.ak-btn:focus-visible,.ak-seg:focus-visible,.ak-chip:focus-visible,.ak-tab:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ak-segs{display:flex;gap:var(--space-2)}
+.ak-seg{flex:1;min-height:var(--tap-min);border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--chip);font-weight:600;font-size:15px;cursor:pointer;padding:0 6px}
+.ak-seg.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.ak-seg.on.good{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.ak-seg.on.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.ak-chips{display:flex;gap:var(--space-2);flex-wrap:wrap}
+.ak-chip{min-height:38px;padding:8px 14px;border-radius:var(--radius-pill);border:1px solid var(--line-strong);background:var(--chip);font-weight:600;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
+.ak-chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ak-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:var(--radius-pill);background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:700;vertical-align:1px}
+.ak-tag.good{background:var(--good-soft);color:var(--good)}
+.ak-tag.plain{background:var(--chip);color:var(--muted)}
+.ak-dots{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ak-dot{width:var(--dot-size);height:var(--dot-size);border-radius:50%;background:var(--dot);flex:none}
+.ak-dot.g{background:var(--good)}.ak-dot.b{background:var(--bad)}
+.ak-dot.t{outline:2px solid var(--accent);outline-offset:1px}
+.ak-dots .n{margin-left:6px}
+.ak-tabbar{display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px}
+.ak-tab{flex:1;min-height:var(--tap-min);background:none;border:0;border-radius:10px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+.ak-tab.on{color:var(--accent);background:var(--accent-soft)}
+.ak-toast{display:inline-block;padding:9px 16px;border-radius:var(--radius-pill);background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 4px 16px var(--shadow)}
+
+/* ---------- app ---------- */
+html,body{margin:0;background:var(--bg)}
+body{min-height:100vh}
+#main{max-width:var(--content-max);margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--space-4)) var(--space-4) calc(env(safe-area-inset-bottom) + 96px)}
+.stack{display:flex;flex-direction:column;gap:var(--space-3)}
+.stack > .ak-header{margin-bottom:calc(var(--space-6) - var(--space-3))}
+.gap-top{margin-top:var(--space-3)}
+.small{font-size:14px;color:var(--ink-2)}
+.cap{font-size:13px;color:var(--muted)}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.build{text-align:center;font-size:12px;color:var(--muted);padding:var(--space-4) 0 0}
+#tabbar{position:fixed;left:0;right:0;bottom:0;padding-bottom:calc(6px + env(safe-area-inset-bottom));z-index:5}
+#tabbar .in{display:flex;max-width:var(--content-max);margin:0 auto;width:100%}
+#toast{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;z-index:30}
+#toast.show{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){#toast{transition:none}}
+.block{display:flex;gap:var(--space-3);align-items:baseline}
+.block .m{flex:none;width:44px;font-family:var(--font-mono);font-size:14px;color:var(--accent);font-weight:500}
+.lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:var(--space-3) 0 6px}
+.lbl:first-child{margin-top:0}
+.split{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
+/* bar grid: one cell per bar, PDF bar number in the corner */
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0}
+.barc{position:relative;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;min-height:40px;padding:14px 4px 4px;text-align:center;font-weight:700;font-size:14px;line-height:1.15;overflow-wrap:anywhere}
+.barc i{position:absolute;top:2px;left:5px;font-style:normal;font-size:10px;font-weight:500;color:var(--muted);font-family:var(--font-mono)}
+.barc .st{display:block;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.barc.now{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.barc.now i{color:var(--accent)}
+/* chord diagrams */
+.shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:var(--space-2)}
+.shape{text-align:center}
+.shape b{display:block;font-size:14px}
+.shape .cap{font-size:11px;line-height:1.25}
+.cd{width:64px;height:80px;display:block;margin:2px auto}
+.cd-grid{stroke:var(--line-strong);stroke-width:1}
+.cd-nut{stroke:var(--ink);stroke-width:3}
+.cd-dot{fill:var(--accent)}
+.cd-anchor{fill:var(--ink)}
+.cd-open{fill:none;stroke:var(--ink-2);stroke-width:1.4}
+.cd-mute{stroke:var(--muted);stroke-width:1.5}
+/* ladder */
+.ladder{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.rung{font-family:var(--font-mono);font-size:12px;padding:3px 8px;border-radius:var(--radius-pill);background:var(--chip);color:var(--muted);border:1px solid var(--line)}
+.rung.passed{background:var(--good-soft);color:var(--good);border-color:var(--good)}
+.rung.cur{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+.rung-sep{color:var(--muted);font-size:12px}
+/* session */
+#sess{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;display:none}
+#sess.on{display:block}
+#sess .in{max-width:var(--content-max);margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--space-4)) var(--space-4) calc(env(safe-area-inset-bottom) + var(--space-6))}
+.timer{font-family:var(--font-mono);font-size:44px;font-weight:500;text-align:center;margin:var(--space-2) 0;font-variant-numeric:tabular-nums}
+.timer.up{color:var(--good)}
+.steps3{display:flex;gap:6px;margin:var(--space-2) 0}
+.steps3 span{flex:1;height:6px;border-radius:3px;background:var(--dot)}
+.steps3 span.done{background:var(--good)}
+.steps3 span.cur{background:var(--accent)}
+.ico{width:18px;height:18px;flex:none}
+.full{width:100%}
+.tempos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.tempos .ak-chip{padding:8px 0}
+.quick{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
+a{color:var(--accent)}
+</style>
+</head>
+<body class="ak">
+<main id="main" aria-live="polite"></main>
+<nav id="tabbar" class="ak-tabbar" aria-label="App sections"><div class="in">
+  <button class="ak-tab" data-tab="today">Today</button>
+  <button class="ak-tab" data-tab="song">Song</button>
+  <button class="ak-tab" data-tab="drills">Drills</button>
+  <button class="ak-tab" data-tab="more">More</button>
+</div></nav>
+<div id="sess" role="dialog" aria-modal="true" aria-label="Practice session"><div class="in" id="sessIn"></div></div>
+<div id="toast" aria-live="polite"><span class="ak-toast" id="toastT"></span></div>
+<script src="songs.js?v=1"></script>
+<script src="engine.js?v=1"></script>
+<script>
+'use strict';
+const BUILD = 'v1';
+const KEY = 'gt_data', THEME = 'gt_theme', SAMPLE_BASE = 'samples/guitar/';
+const W = window, E = W.GuitarEngine, SONG = W.SONGS[0];
+const TEMPOS = [52, 56, 60, 64, 68, 72];
+
+/* ---------- time ---------- */
+let NOW = null;   /* tests may pin the date */
+function now() { return NOW ? new Date(NOW.getTime()) : new Date(); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function dayStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function todayStr() { return dayStr(now()); }
+function addDays(d, n) { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+
+/* ---------- data ---------- */
+function fresh() { return { v: 1, days: {}, drills: {}, parts: {}, set: { strum: 'starter', verse: 'pick', bpm: 60 }, lastBackup: null }; }
+let D = fresh();
+function load() {
+  try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.v === 1) D = Object.assign(fresh(), j, { set: Object.assign(fresh().set, j.set || {}) }); } catch (e) { D = fresh(); }
+  return D;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
+function markDay() { D.days[todayStr()] = 1; save(); }
+function weekDots() {
+  const t = now(), out = [];
+  for (let i = 6; i >= 0; i--) { const d = dayStr(addDays(t, -i)); out.push({ d, on: !!D.days[d], today: i === 0 }); }
+  return out;
+}
+
+/* ---------- drills: a tempo ladder each ---------- */
+const GOAL = SONG.bpm, STEP = 4;
+function drillDef(id) { return SONG.drills.find((x) => x.id === id); }
+function drillState(id) {
+  const def = drillDef(id);
+  if (!D.drills[id]) D.drills[id] = { bpm: def.start, level: 0, hist: [], done: false, last: null };
+  return D.drills[id];
+}
+function rungs(def) { const r = []; for (let b = def.start; b < GOAL; b += STEP) r.push(b); r.push(GOAL); return r; }
+function cleansNow(id) {
+  const s = drillState(id);
+  return s.hist.filter((h) => h.ok && h.bpm === s.bpm && (h.lv || 0) === s.level).length;
+}
+function drillPattern(id) { const def = drillDef(id); return def.strum && drillState(id).level === 0 ? 'starter' : (def.strum ? 'tab' : D.set.strum); }
+/* log one run at the current tempo; two clean runs move the ladder up */
+function logDrill(id, ok) {
+  const def = drillDef(id), s = drillState(id);
+  s.hist.push({ d: todayStr(), bpm: s.bpm, ok: !!ok, lv: s.level });
+  s.last = todayStr();
+  let msg = ok ? 'Clean at ' + s.bpm : 'Logged. Same tempo next time';
+  if (ok && cleansNow(id) >= 2 && !s.done) {
+    if (s.bpm < GOAL) { s.bpm = Math.min(GOAL, s.bpm + STEP); msg = 'Up to ' + s.bpm + ' bpm'; }
+    else if (def.strum && s.level === 0) { s.level = 1; s.bpm = def.start; D.set.strum = 'tab'; msg = 'Starter done. Now the tab pattern'; }
+    else { s.done = true; msg = def.name + ': done at ' + GOAL; }
+  }
+  markDay();
+  return msg;
+}
+/* the drill for today: not finished, least recently practised, list order breaks ties */
+function nextDrill() {
+  const order = SONG.drills.map((d) => d.id);
+  const open = order.filter((id) => !drillState(id).done);
+  const pool = open.length ? open : order;
+  return pool.slice().sort((a, b) => {
+    const la = drillState(a).last || '', lb = drillState(b).last || '';
+    return la === lb ? order.indexOf(a) - order.indexOf(b) : (la < lb ? -1 : 1);
+  })[0];
+}
+
+/* ---------- song parts ---------- */
+const STATUS = ['Not yet', 'Learning', 'Solid'];
+function sec(id) { return SONG.sections.find((s) => s.id === id); }
+function partOf(id) { const s = sec(id); return s.same || s.id; }
+function partStatus(id) { return D.parts[partOf(id)] || 0; }
+function setPart(id, v) { D.parts[partOf(id)] = v; save(); }
+function nextPart() { return SONG.learnOrder.find((id) => partStatus(id) < 2) || null; }
+function solidCount() { return SONG.learnOrder.filter((id) => partStatus(id) === 2).length; }
+function lastBar(s) { return s.first + s.bars.length - 1; }
+/* "from the top": the intro, then every following section you have started */
+function topRange() {
+  let to = lastBar(SONG.sections[0]), name = SONG.sections[0].name;
+  for (let i = 1; i < SONG.sections.length; i++) {
+    const s = SONG.sections[i]; if (partStatus(s.id) < 1) break;
+    to = lastBar(s); name = s.name;
+  }
+  return { from: SONG.sections[0].first, to, name };
+}
+function songEnd() { return lastBar(SONG.sections[SONG.sections.length - 1]); }
+
+/* ---------- views (pure: return HTML strings) ---------- */
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function ico(n) {
+  const p = { play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+    loop: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>' }[n] || '';
+  return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+}
+function label(name) { const s = SONG.shapes[name]; return (s && s.label) || name; }
+function header(eyebrow, title) { return '<header class="ak-header"><div class="ak-eyebrow">' + esc(eyebrow) + '</div><h1 class="ak-title">' + esc(title) + '</h1></header>'; }
+function dateLine() { return now().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
+function dotStrip() {
+  const w = weekDots(), n = w.filter((x) => x.on).length;
+  return '<div class="ak-dots" aria-label="' + n + ' of the last 7 days">' + w.map((x) => '<span class="ak-dot' + (x.on ? ' g' : '') + (x.today ? ' t' : '') + '"></span>').join('') +
+    '<span class="n">' + n + ' of 7 days</span></div>';
+}
+function diagram(name) {
+  const sh = SONG.shapes[name]; if (!sh) return '';
+  const x0 = 10, y0 = 16, dx = 9, dy = 14, h = dy * 4, anchor = (s, f) => f === 3 && s >= 4 && sh.f[4] === 3 && sh.f[5] === 3;
+  let g = '<line class="cd-nut" x1="' + x0 + '" y1="' + y0 + '" x2="' + (x0 + dx * 5) + '" y2="' + y0 + '"/>';
+  for (let i = 0; i < 6; i++) g += '<line class="cd-grid" x1="' + (x0 + i * dx) + '" y1="' + y0 + '" x2="' + (x0 + i * dx) + '" y2="' + (y0 + h) + '"/>';
+  for (let j = 1; j <= 4; j++) g += '<line class="cd-grid" x1="' + x0 + '" y1="' + (y0 + j * dy) + '" x2="' + (x0 + dx * 5) + '" y2="' + (y0 + j * dy) + '"/>';
+  sh.f.forEach((f, s) => {
+    const x = x0 + s * dx;
+    if (f < 0) g += '<path class="cd-mute" d="M' + (x - 3) + ' 5l6 6M' + (x + 3) + ' 5l-6 6"/>';
+    else if (f === 0) g += '<circle class="cd-open" cx="' + x + '" cy="8" r="3"/>';
+    else g += '<circle class="' + (anchor(s, f) ? 'cd-anchor' : 'cd-dot') + '" cx="' + x + '" cy="' + (y0 + (f - 0.5) * dy) + '" r="3.6"/>';
+  });
+  return '<svg class="cd" viewBox="0 0 64 80" role="img" aria-label="' + esc(label(name)) + ' chord: ' + sh.f.map((f) => f < 0 ? 'x' : f).join(' ') + '">' + g + '</svg>';
+}
+function barGrid(from, to, scope) {
+  const bars = E.flatBars(SONG).filter((b) => b.no >= from && b.no <= to);
+  return '<div class="bars">' + bars.map((b) => {
+    const names = b.spans.map((sp) => label(sp.chord)).join(' · ');
+    const st = b.spans.some((sp) => sp.style === 'fill') ? 'fill' : (b.spans[0].style === 'ring' ? 'ring' : '');
+    return '<div class="barc" data-bar="' + b.no + '" data-scope="' + scope + '"><i>' + b.no + '</i>' + esc(names) + (st ? '<span class="st">' + st + '</span>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function playBtns(scope, extra) {
+  const on = playing && playing.scope === scope;
+  return on ? '<button class="ak-btn" data-act="stop">' + ico('stop') + 'Stop</button>'
+    : '<button class="ak-btn ghost" data-act="play" data-scope="' + scope + '"' + (extra || '') + '>' + ico('play') + 'Play</button>' +
+      '<button class="ak-btn ghost" data-act="play" data-loop="1" data-scope="' + scope + '"' + (extra || '') + '>' + ico('loop') + 'Loop</button>';
+}
+function tempoChips(cur, act) {
+  return '<div class="ak-chips tempos">' + TEMPOS.map((b) => '<button class="ak-chip' + (b === cur ? ' on' : '') + '" data-act="' + act + '" data-bpm="' + b + '">' + b + '</button>').join('') + '</div>';
+}
+function segs(act, opts, cur, cls) {
+  return '<div class="ak-segs">' + opts.map((o) => '<button class="ak-seg' + (o[0] === cur ? ' on' + (cls ? ' ' + cls(o[0]) : '') : '') + '" data-act="' + act + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>').join('') + '</div>';
+}
+
+function blocks() {
+  const d = drillDef(nextDrill()), p = nextPart(), top = topRange();
+  return [
+    { kind: 'drill', min: 3, id: d.id, title: d.name, sub: d.what },
+    p ? { kind: 'part', min: 5, id: p, title: sec(p).name, sub: 'Bars ' + sec(p).first + '–' + lastBar(sec(p)) + '. Loop it with the band, slowly.' }
+      : { kind: 'part', min: 5, id: null, title: 'The whole song', sub: 'Every part is solid. Play it through.' },
+    { kind: 'top', min: 2, title: 'Play from the top', sub: top.to === SONG.sections[0].first + SONG.sections[0].bars.length - 1 ? 'The intro, with the band. It grows as you start more parts.' : 'With the band, from the intro to the end of the ' + top.name.toLowerCase() + '.' }
+  ];
+}
+function viewToday() {
+  const b = blocks(), played = !!D.days[todayStr()];
+  return '<div class="stack">' + header(dateLine(), 'Guitar') +
+    '<section class="ak-card"><div class="ak-card-h">Your 10 minutes</div><div class="ak-card-s">' + esc(SONG.title) + ' · ' + esc(SONG.artist) + '</div>' +
+      '<div class="gap-top">' + b.map((x) => '<div class="ak-row block"><span class="m">' + x.min + ' min</span><div><div class="ak-row-l">' + esc(x.title) + '</div><div class="ak-row-s">' + esc(x.sub) + '</div></div></div>').join('') + '</div>' +
+      '<button class="ak-btn full gap-top" data-act="session">Start my 10 minutes</button>' +
+      '<div class="quick gap-top"><span class="cap">Only 2 minutes? It still counts.</span>' + (playing && playing.scope === 'top'
+        ? '<button class="ak-btn" data-act="stop">' + ico('stop') + 'Stop</button>'
+        : '<button class="ak-btn ghost" data-act="quick">' + ico('play') + 'Play from the top</button>') + '</div>' +
+    '</section>' +
+    '<section class="ak-card"><div class="split"><div class="ak-card-h">This week</div>' + (played ? '<span class="ak-tag good">Played today</span>' : '') + '</div>' +
+      '<div class="gap-top">' + dotStrip() + '</div>' +
+      (played ? '' : '<button class="ak-btn ghost gap-top" data-act="pdfday">I played from the PDF today</button>') +
+    '</section>' +
+    '<section class="ak-card"><div class="ak-card-h">Your song so far</div><div class="ak-card-s">' + solidCount() + ' of ' + SONG.learnOrder.length + ' parts solid</div><div class="gap-top">' +
+      SONG.learnOrder.map((id) => { const st = partStatus(id); return '<div class="ak-row split"><span class="ak-row-l">' + esc(sec(id).name) + '</span><span class="ak-tag ' + (st === 2 ? 'good' : st === 1 ? '' : 'plain') + '">' + STATUS[st] + '</span></div>'; }).join('') +
+    '</div></section>' +
+    '<div class="build">Guitar Trainer · build ' + BUILD + '</div></div>';
+}
+function viewSong() {
+  const simple = 'Simple strum: ' + ['G6add9', 'Em7v', 'Em7/G', 'G6/A'].map((n) => SONG.shapes[n].simple).join(' · ');
+  return '<div class="stack">' + header(SONG.artist + ' · ' + SONG.source, SONG.title) +
+    '<section class="ak-card"><div class="ak-card-h">Play along</div><div class="ak-card-s">Every play starts with a 4-click count-in. ' + GOAL + ' is about the record’s tempo.</div>' +
+      '<div class="lbl gap-top">Tempo</div>' + tempoChips(D.set.bpm, 'songbpm') +
+      '<div class="lbl">Chorus strum</div>' + segs('strumset', [['starter', 'Starter'], ['tab', 'Tab pattern']], D.set.strum) +
+      '<div class="lbl">Intro and verse</div>' + segs('verseset', [['pick', 'Picking'], ['simple', 'Simple strum']], D.set.verse) +
+      '<div class="cap" style="margin-top:6px">' + (D.set.verse === 'simple' ? esc(simple) + '. Swap back to picking when you can.' : 'Picking too much for now? Simple strum plays G, Em7, C and D.') + '</div>' +
+      '<div class="ak-btns gap-top">' + playBtns('all') + '</div>' +
+    '</section>' +
+    SONG.sections.map((s) => {
+      const st = partStatus(s.id);
+      return '<section class="ak-card"><div class="split"><div><div class="ak-card-h">' + esc(s.name) + '</div><div class="ak-card-s">Bars ' + s.first + '–' + lastBar(s) + ' · ' + (s.style === 'pick' ? 'picked' : 'strummed') + (s.note ? '. ' + esc(s.note) : '') + '</div></div></div>' +
+        barGrid(s.first, lastBar(s), 'sec-' + s.id) +
+        '<div class="ak-btns">' + playBtns('sec-' + s.id) + '</div>' +
+        (s.same ? '<div class="cap gap-top">Same as ' + esc(sec(s.same).name) + ': ' + STATUS[st] + '.</div>'
+          : '<div class="gap-top">' + segs('part-' + s.id, STATUS.map((n, i) => [i, n]), st, (v) => v === 2 ? 'good' : '') + '</div>') +
+        '</section>';
+    }).join('') +
+    '<section class="ak-card"><div class="ak-card-h">Chord shapes</div><div class="ak-card-s">Violet dots move. The other dots are the anchor: ring and pinky stay on the B and e strings at fret 3.</div><div class="shapes gap-top">' +
+      Object.keys(SONG.shapes).map((n) => '<div class="shape"><b>' + esc(label(n)) + '</b>' + diagram(n) + '<div class="cap">' + esc(SONG.shapes[n].sub || '') + '</div></div>').join('') +
+    '</div></section>' +
+    '<div class="cap" style="text-align:center">No words here. Your PDF has them, and the bar numbers match.</div></div>';
+}
+function drillCard(def) {
+  const s = drillState(def.id), r = rungs(def), c = cleansNow(def.id);
+  const lv = def.strum ? '<div class="cap">' + (s.level === 0 ? 'Stage 1 of 2: Starter pattern' : 'Stage 2 of 2: the tab pattern') + '</div>' : '';
+  return '<section class="ak-card"><div class="split"><div class="ak-card-h">' + esc(def.name) + '</div>' + (s.done ? '<span class="ak-tag good">Done</span>' : '') + '</div>' +
+    '<div class="small" style="margin-top:4px">' + esc(def.what) + '</div><div class="cap" style="margin-top:4px">' + esc(def.why) + '</div>' +
+    barGrid(def.from, def.to, 'drill-' + def.id) + lv +
+    '<div class="ladder" aria-label="Tempo ladder">' + r.map((b, i) => (i ? '<span class="rung-sep">›</span>' : '') + '<span class="rung' + (s.done || b < s.bpm ? ' passed' : (b === s.bpm ? ' cur' : '')) + '">' + b + '</span>').join('') + '</div>' +
+    (s.done ? '<div class="cap">Clean at ' + GOAL + '. Play it now and then to keep it.</div>'
+      : '<div class="cap">Now: <span class="num">' + s.bpm + '</span> bpm · ' + c + ' of 2 clean runs</div>') +
+    '<div class="ak-btns gap-top">' + playBtns('drill-' + def.id) + '</div>' +
+    (s.done ? '' : '<div class="ak-segs gap-top"><button class="ak-seg" data-act="drilllog" data-id="' + def.id + '" data-ok="1">Clean</button><button class="ak-seg" data-act="drilllog" data-id="' + def.id + '" data-ok="0">Not yet</button></div>') +
+    '</section>';
+}
+function viewDrills() {
+  return '<div class="stack">' + header(SONG.drills.length + ' drills · about 3 minutes each', 'Drills') +
+    '<div class="cap">Loop the drill with the band. Two clean runs at a tempo move you up one step.</div>' +
+    SONG.drills.map(drillCard).join('') + '</div>';
+}
+function viewMore() {
+  const th = localStorage.getItem(THEME) || 'auto', lb = D.lastBackup;
+  return '<div class="stack">' + header('Settings and backup', 'More') +
+    '<section class="ak-card"><div class="ak-card-h">Theme</div><div class="gap-top">' + segs('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], th) + '</div></section>' +
+    '<section class="ak-card"><div class="ak-card-h">Backup</div><div class="ak-card-s">Your practice lives on this phone. Deleting the home-screen icon deletes it, so save a file now and then.</div>' +
+      '<div class="ak-btns gap-top"><button class="ak-btn" data-act="savefile">Save backup file</button><label class="ak-btn ghost">Restore from file<input type="file" accept="application/json,.json" data-act="restorefile" hidden></label></div>' +
+      '<div class="cap gap-top">' + (lb ? 'Last backup: ' + esc(lb.at.slice(0, 10)) + '.' : 'No backup yet.') + ' Restoring keeps what is on this phone and adds what is missing.</div></section>' +
+    '<section class="ak-card"><div class="ak-card-h">About</div><div class="small gap-top">' +
+      esc(SONG.title) + ': chords, strum and picking from the ' + esc(SONG.source) + ' in your PDF. The tempo (' + GOAL + ') is approximate.<br><br>' +
+      'Guitar sound: acoustic guitar samples recorded by the University of Iowa Electronic Music Studios, via tonejs-instruments (N. Brosowsky). Licence: <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">CC BY 3.0</a>.</div></section>' +
+    '<div class="build">Guitar Trainer · build ' + BUILD + '</div></div>';
+}
+
+/* ---------- session: drill, part, play from the top ---------- */
+let sess = null;
+function sessTarget(b) {
+  if (b.kind === 'drill') { const d = drillDef(b.id); return { from: d.from, to: d.to, bpm: drillState(b.id).bpm, scope: 'sess', strum: drillPattern(b.id) }; }
+  if (b.kind === 'part') { if (!b.id) return { from: 1, to: songEnd(), bpm: D.set.bpm, scope: 'sess' }; const s = sec(b.id); return { from: s.first, to: lastBar(s), bpm: D.set.bpm, scope: 'sess' }; }
+  const t = topRange(); return { from: t.from, to: t.to, bpm: D.set.bpm, scope: 'sess' };
+}
+function viewSess() {
+  const b = sess.blocks[sess.i], tg = sessTarget(b), left = Math.max(0, b.min * 60 - Math.floor((Date.now() - sess.t0) / 1000));
+  const st = b.kind === 'drill' ? drillState(b.id) : null;
+  return '<div class="stack">' + header('Block ' + (sess.i + 1) + ' of 3 · ' + b.min + ' min', b.title) +
+    '<div class="steps3">' + sess.blocks.map((x, i) => '<span class="' + (i < sess.i ? 'done' : i === sess.i ? 'cur' : '') + '"></span>').join('') + '</div>' +
+    '<div class="timer' + (left ? '' : ' up') + '" id="sessTimer">' + (left ? Math.floor(left / 60) + ':' + pad(left % 60) : 'Time') + '</div>' +
+    '<section class="ak-card"><div class="small">' + esc(b.sub) + '</div>' + barGrid(tg.from, Math.min(tg.to, tg.from + 15), 'sess') +
+      (tg.to > tg.from + 15 ? '<div class="cap">…to bar ' + tg.to + '</div>' : '') +
+      '<div class="cap">Tempo <span class="num">' + tg.bpm + '</span>' + (b.kind === 'drill' ? ' (this drill’s step)' : '') + '</div>' +
+      '<div class="ak-btns gap-top">' + playBtns('sess', ' data-sess="1"') + '</div>' +
+      (b.kind === 'drill' && !st.done ? '<div class="lbl gap-top">How was that run?</div><div class="ak-segs"><button class="ak-seg" data-act="drilllog" data-id="' + b.id + '" data-ok="1">Clean</button><button class="ak-seg" data-act="drilllog" data-id="' + b.id + '" data-ok="0">Not yet</button></div><div class="cap" style="margin-top:6px">' + cleansNow(b.id) + ' of 2 clean at ' + st.bpm + '.</div>' : '') +
+      (b.kind === 'part' && b.id ? '<div class="lbl gap-top">This part is</div>' + segs('part-' + b.id, STATUS.map((n, i) => [i, n]), partStatus(b.id), (v) => v === 2 ? 'good' : '') : '') +
+    '</section>' +
+    '<div class="ak-btns"><button class="ak-btn" style="flex:2" data-act="sessnext">' + (sess.i < 2 ? 'Next block' : 'Finish') + '</button><button class="ak-btn ghost" style="flex:1" data-act="sessend">End</button></div></div>';
+}
+
+/* ---------- DOM ---------- */
+let tab = 'today', playing = null, toastT = null;
+function $(s) { return document.querySelector(s); }
+function render() {
+  const v = { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore }[tab];
+  $('#main').innerHTML = v();
+  document.querySelectorAll('.ak-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  if (sess) $('#sessIn').innerHTML = viewSess();
+}
+function toast(m) { $('#toastT').textContent = m; const t = $('#toast'); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+let samplesAsked = false;
+function ensureSamples() { if (samplesAsked) return; samplesAsked = true; E.preload(SAMPLE_BASE); }
+function scopeRange(scope) {
+  if (scope === 'all') return { from: 1, to: songEnd(), bpm: D.set.bpm };
+  if (scope === 'top') { const t = topRange(); return { from: t.from, to: t.to, bpm: D.set.bpm }; }   /* the 2-minute play */
+  if (scope === 'sess') return sessTarget(sess.blocks[sess.i]);
+  const [kind, id] = scope.split('-');
+  if (kind === 'sec') { const s = sec(id); return { from: s.first, to: lastBar(s), bpm: D.set.bpm }; }
+  const d = drillDef(id); return { from: d.from, to: d.to, bpm: drillState(id).bpm, strum: drillPattern(id) };
+}
+function startPlay(scope, loop) {
+  ensureSamples(); E.unlock();
+  const r = scopeRange(scope);
+  playing = { scope };
+  E.play({ song: SONG, from: r.from, to: r.to, bpm: r.bpm, loop: !!loop, countIn: true,
+    opts: { strum: r.strum || D.set.strum, verse: D.set.verse },
+    onBar: (n) => { document.querySelectorAll('.barc.now').forEach((x) => x.classList.remove('now')); document.querySelectorAll('.barc[data-scope="' + scope + '"][data-bar="' + n + '"]').forEach((x) => x.classList.add('now')); },
+    onEnd: () => { playing = null; document.querySelectorAll('.barc.now').forEach((x) => x.classList.remove('now')); render(); } });
+  render();
+}
+function stopPlay() { E.stop(); playing = null; render(); }
+function openSession() {
+  ensureSamples(); E.unlock();
+  sess = { blocks: blocks(), i: 0, t0: Date.now() };
+  $('#sess').classList.add('on'); render();
+  clearInterval(sess.tick); sess.tick = setInterval(() => { const el = $('#sessTimer'); if (!el || !sess) return; const b = sess.blocks[sess.i], left = Math.max(0, b.min * 60 - Math.floor((Date.now() - sess.t0) / 1000)); el.textContent = left ? Math.floor(left / 60) + ':' + pad(left % 60) : 'Time'; el.classList.toggle('up', !left); }, 1000);
+}
+function closeSession(done) {
+  if (playing) E.stop(); playing = null;
+  if (sess) clearInterval(sess.tick);
+  const counted = done || (sess && (sess.i > 0 || Date.now() - sess.t0 > 60000));
+  sess = null; $('#sess').classList.remove('on');
+  if (counted) { markDay(); toast(done ? 'Done. Logged today' : 'Logged today'); }
+  render();
+}
+function setTheme(v) {
+  if (v === 'auto') { localStorage.removeItem(THEME); document.documentElement.removeAttribute('data-theme'); }
+  else { localStorage.setItem(THEME, v); document.documentElement.setAttribute('data-theme', v); }
+}
+
+/* ---------- backup ---------- */
+function mergeIn(o) {
+  if (!o || o.v !== 1 || typeof o.days !== 'object') throw new Error('Not a Guitar Trainer backup');
+  let n = 0;
+  Object.keys(o.days || {}).forEach((d) => { if (!D.days[d]) { D.days[d] = 1; n++; } });
+  Object.keys(o.parts || {}).forEach((k) => { D.parts[k] = Math.max(D.parts[k] || 0, o.parts[k] || 0); });
+  Object.keys(o.drills || {}).forEach((k) => {
+    const a = D.drills[k], b = o.drills[k]; if (!b) return;
+    if (!a) { D.drills[k] = b; return; }
+    const seen = new Set(a.hist.map((h) => h.d + '|' + h.bpm + '|' + h.ok + '|' + (h.lv || 0)));
+    b.hist.forEach((h) => { const key = h.d + '|' + h.bpm + '|' + h.ok + '|' + (h.lv || 0); if (!seen.has(key)) { a.hist.push(h); seen.add(key); } });
+    a.hist.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+    if ((b.level || 0) > (a.level || 0) || ((b.level || 0) === (a.level || 0) && b.bpm > a.bpm)) { a.level = b.level || 0; a.bpm = b.bpm; }
+    a.done = a.done || !!b.done; if ((b.last || '') > (a.last || '')) a.last = b.last;
+  });
+  save(); return n;
+}
+function download(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function saveFile() {
+  const text = JSON.stringify(D, null, 1), name = 'guitar-trainer-' + todayStr() + '.json';
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); D.lastBackup = { at: new Date().toISOString() }; save(); render(); toast('Backup saved'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  download(text, name); D.lastBackup = { at: new Date().toISOString() }; save(); render(); toast('Backup downloaded');
+}
+
+/* ---------- events ---------- */
+function wire() {
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
+    if (t.dataset.tab) { tab = t.dataset.tab; if (tab === 'song' || tab === 'drills') ensureSamples(); render(); window.scrollTo(0, 0); return; }
+    const a = t.dataset.act;
+    if (a === 'play') return startPlay(t.dataset.scope, t.dataset.loop);
+    if (a === 'stop') return stopPlay();
+    if (a === 'session') return openSession();
+    if (a === 'quick') { markDay(); toast('Logged today'); return startPlay('top', false); }
+    if (a === 'pdfday') { markDay(); toast('Logged today'); return render(); }
+    if (a === 'songbpm') { D.set.bpm = +t.dataset.bpm; save(); return render(); }
+    if (a === 'strumset') { D.set.strum = t.dataset.v; save(); return render(); }
+    if (a === 'verseset') { D.set.verse = t.dataset.v; save(); return render(); }
+    if (a === 'theme') { setTheme(t.dataset.v); return render(); }
+    if (a.indexOf('part-') === 0) { setPart(a.slice(5), +t.dataset.v); return render(); }
+    if (a === 'drilllog') { const m = logDrill(t.dataset.id, t.dataset.ok === '1'); save(); toast(m); return render(); }
+    if (a === 'sessnext') { if (playing) E.stop(); playing = null; if (sess.i < 2) { sess.i++; sess.t0 = Date.now(); render(); $('#sess').scrollTo(0, 0); } else closeSession(true); return; }
+    if (a === 'sessend') return closeSession(false);
+    if (a === 'savefile') return saveFile();
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target; if (el.dataset.act !== 'restorefile' || !el.files || !el.files[0]) return;
+    const r = new FileReader();
+    r.onload = () => { try { const n = mergeIn(JSON.parse(r.result)); render(); toast('Restored ' + n + ' day' + (n === 1 ? '' : 's')); } catch (err) { toast(err.message || 'Not a Guitar Trainer backup'); } el.value = ''; };
+    r.readAsText(el.files[0]);
+  });
+}
+
+W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillPattern,
+  nextPart, partStatus, setPart, topRange, solidCount, blocks, mergeIn, todayStr, setNow: (d) => { NOW = d; },
+  views: { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore, sess: () => viewSess(), barGrid, diagram },
+  setSess: (s) => { sess = s; }, SONG };
+if (!W.__TEST__) {
+  load(); wire(); render();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

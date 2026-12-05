@@ -1,0 +1,15 @@
+{
+  "name": "Guitar Trainer",
+  "short_name": "Guitar",
+  "description": "Learn a song's guitar accompaniment: a 10-minute session, short drills with tempo ladders, and a recorded-guitar band to play along with.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ECEEEA",
+  "theme_color": "#6B3FA0",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

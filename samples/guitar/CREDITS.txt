@@ -1,0 +1,9 @@
+Acoustic guitar samples (20 single notes, E2–D5)
+
+Recorded by the University of Iowa Electronic Music Studios (theremin.music.uiowa.edu),
+prepared and published in tonejs-instruments by Nicholaus Brosowsky
+(https://github.com/nbrosowsky/tonejs-instruments).
+
+Licence: Creative Commons Attribution 3.0 (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+Files are unmodified.

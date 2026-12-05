@@ -1,0 +1,43 @@
+# CLAUDE.md — Guitar Trainer
+
+Vanilla-JS PWA for learning a song's guitar accompaniment. First song: Jay Chou's 不能说的秘密
+(大树音乐屋 tab, key G, no capo). Built 5 Dec 2026 as the one deliberate exception to the owner's
+"no new apps" rule: keep it small. 如烟 · Mastery Path (`~/Ru-Yan-Guitar`) is a separate app and
+stays separate.
+
+## Files
+- `index.html`: the app (HTML, CSS and one bare inline `<script>`). Tabs: Today · Song · Drills · More.
+- `songs.js`: the song library, content as data. **Add a song here, not new screens.**
+  The format is described in its header comment. Bar numbers are the PDF's own.
+- `engine.js`: the band. Its audio half comes from `sheet-player/player.js` (v12: samples,
+  onset trim, string damping, synth fallback). New here: picking steps, multi-bar patterns,
+  count-in and gapless loops. `plan()` is pure, so the harness tests the timing.
+- `samples/guitar/`: 20 University of Iowa EMS notes via tonejs-instruments, **CC BY 3.0. Keep the
+  credit** (More › About and `CREDITS.txt`).
+- `sw.js` (pages network-first, samples and icons cache-first), `manifest.json`, icons,
+  `test-logic.js` (the harness).
+
+## Rules on every change
+1. **Bump three version markers together**: `const BUILD = 'vN'` and both `?v=N` script URLs in
+   index.html, plus `const CACHE = 'gt-vN'` in sw.js. The harness checks they match.
+2. Parse-check, then run the harness. Both must pass:
+   `node -e "new Function(require('fs').readFileSync('index.html','utf8').match(/<script>([\s\S]*)<\/script>/)[1]);console.log('parse OK')"`
+   `node test-logic.js` (must print ALL GREEN). Any extra `<script>` tag must carry an attribute (`src=` or `id=`).
+3. **Personal App Kit** (`~/app-kit/DESIGN.md`): music domain (violet), every colour a token, no
+   emoji, at most 4 tabs. The kit's `.ak button{color:inherit}` outranks `.ak-btn`; this app uses
+   `.ak :where(button,…)` instead. Keep that, or button labels turn dark.
+4. **No lyrics in the public repo.** The owner follows the words in their own PDF, and the bar
+   numbers match it.
+5. Storage: `localStorage` `gt_data` (days, drills, parts, settings) and `gt_theme`. Restoring
+   merges and never lowers a ladder. **Never rename the repo**: the URL is where iPhone keeps
+   the data.
+6. Deploy only when the owner says so ("push and merge"). Work on a branch.
+
+## Teaching model
+Today is a 10-minute session: 3 min drill (the least recently practised drill not yet done),
+5 min part (the next part in `learnOrder` that isn't Solid), 2 min play from the top (the intro
+plus every following part that has been started). Drills have tempo ladders from their start
+up to the song's tempo in steps of 4, and **two clean runs move up a step**. The chorus strum drill
+does the Starter pattern first, then the tab pattern. Parts are marked Not yet / Learning / Solid by
+the owner. Practice days count when a drill is logged, a session runs over a minute, the
+2-minute play is used, or "I played from the PDF today" is tapped.
