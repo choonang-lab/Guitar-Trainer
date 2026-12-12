@@ -10,6 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Guitar">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Archivo for screen titles only; loads without blocking, and offline the title falls back to Helvetica Neue -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&display=swap" media="print" onload="this.media='all'">
 <script id="theme-boot">(function(){try{var t=localStorage.getItem('gt_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <style>
 /* ---------- Personal App Kit: tokens (~/app-kit/tokens.css) ---------- */
@@ -46,7 +50,7 @@
 [data-domain="music"] { --accent: var(--accent-music); --accent-soft: var(--accent-music-soft); }
 
 /* ---------- Personal App Kit: components (~/app-kit/components.css) ---------- */
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=JetBrains+Mono:wght@500&display=swap");
+/* Archivo loads from a <link> in <head>: an @import here, after other rules, is ignored by browsers */
 .ak{font-family:var(--font-body);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;font-size:16px;line-height:1.45}
 .ak *{box-sizing:border-box}
 .ak :where(button,select,input){font:inherit;color:inherit}   /* :where = zero specificity, so .ak-btn keeps its on-accent text */
@@ -71,7 +75,7 @@
 .ak-seg.on.good{background:var(--good-soft);border-color:var(--good);color:var(--good)}
 .ak-seg.on.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
 .ak-chips{display:flex;gap:var(--space-2);flex-wrap:wrap}
-.ak-chip{min-height:38px;padding:8px 14px;border-radius:var(--radius-pill);border:1px solid var(--line-strong);background:var(--chip);font-weight:600;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
+.ak-chip{min-height:var(--tap-min);padding:8px 14px;border-radius:var(--radius-pill);border:1px solid var(--line-strong);background:var(--chip);font-weight:600;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
 .ak-chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .ak-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:var(--radius-pill);background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:700;vertical-align:1px}
 .ak-tag.good{background:var(--good-soft);color:var(--good)}
@@ -95,15 +99,15 @@ body{min-height:100vh}
 .gap-top{margin-top:var(--space-3)}
 .small{font-size:14px;color:var(--ink-2)}
 .cap{font-size:13px;color:var(--muted)}
-.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
-.build{text-align:center;font-size:12px;color:var(--muted);padding:var(--space-4) 0 0}
+.num{font-variant-numeric:tabular-nums}
+.build{text-align:center;font-size:13px;color:var(--muted);padding:var(--space-4) 0 0}
 #tabbar{position:fixed;left:0;right:0;bottom:0;padding-bottom:calc(6px + env(safe-area-inset-bottom));z-index:5}
 #tabbar .in{display:flex;max-width:var(--content-max);margin:0 auto;width:100%}
 #toast{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;z-index:30}
 #toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){#toast{transition:none}}
 .block{display:flex;gap:var(--space-3);align-items:baseline}
-.block .m{flex:none;width:44px;font-family:var(--font-mono);font-size:14px;color:var(--accent);font-weight:500}
+.block .m{flex:none;width:44px;font-size:14px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
 .lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:var(--space-3) 0 6px}
 .lbl:first-child{margin-top:0}
 .split{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2)}
@@ -121,7 +125,7 @@ body{min-height:100vh}
 .cd-mute{stroke:var(--muted);stroke-width:1.5}
 /* ladder */
 .ladder{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
-.rung{font-family:var(--font-mono);font-size:12px;padding:3px 8px;border-radius:var(--radius-pill);background:var(--chip);color:var(--muted);border:1px solid var(--line)}
+.rung{font-size:12px;font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:var(--radius-pill);background:var(--chip);color:var(--muted);border:1px solid var(--line)}
 .rung.passed{background:var(--good-soft);color:var(--good);border-color:var(--good)}
 .rung.cur{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
 .rung-sep{color:var(--muted);font-size:12px}
@@ -129,7 +133,7 @@ body{min-height:100vh}
 #sess{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;display:none}
 #sess.on{display:block}
 #sess .in{max-width:var(--content-max);margin:0 auto;padding:calc(env(safe-area-inset-top) + var(--space-4)) var(--space-4) calc(env(safe-area-inset-bottom) + var(--space-6))}
-.timer{font-family:var(--font-mono);font-size:44px;font-weight:500;text-align:center;margin:var(--space-2) 0;font-variant-numeric:tabular-nums}
+.timer{font-size:44px;font-weight:600;text-align:center;margin:var(--space-2) 0;font-variant-numeric:tabular-nums}
 .timer.up{color:var(--good)}
 .steps3{display:flex;gap:6px;margin:var(--space-2) 0}
 .steps3 span{flex:1;height:6px;border-radius:3px;background:var(--dot)}
@@ -140,7 +144,7 @@ body{min-height:100vh}
 /* tab view */
 .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
 @media (min-width:700px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.tabbar{--tb-bg:var(--surface-2);display:flex;flex-direction:column;position:relative;background:var(--tb-bg);border:1px solid var(--line);border-radius:10px;padding:16px 4px 2px;scroll-margin:80px}
+.tabbar{--tb-bg:var(--surface-2);display:flex;flex-direction:column;position:relative;background:var(--tb-bg);border:1px solid var(--line);border-radius:var(--radius-md);padding:16px 4px 2px;scroll-margin:80px}
 .tabbar > i{position:absolute;top:3px;left:6px;font-style:normal;font-size:10px;color:var(--muted);font-family:var(--font-mono)}
 .tabbar.now{--tb-bg:var(--accent-soft);border-color:var(--accent)}
 .tabbar.now > i{color:var(--accent)}
@@ -179,11 +183,11 @@ a{color:var(--accent)}
 </div></nav>
 <div id="sess" role="dialog" aria-modal="true" aria-label="Practice session"><div class="in" id="sessIn"></div></div>
 <div id="toast" aria-live="polite"><span class="ak-toast" id="toastT"></span></div>
-<script src="songs.js?v=4"></script>
-<script src="engine.js?v=4"></script>
+<script src="songs.js?v=5"></script>
+<script src="engine.js?v=5"></script>
 <script>
 'use strict';
-const BUILD = 'v4';
+const BUILD = 'v5';
 const KEY = 'gt_data', THEME = 'gt_theme', SAMPLE_BASE = 'samples/guitar/';
 const W = window, E = W.GuitarEngine, SONG = W.SONGS[0];
 const TEMPOS = [52, 56, 60, 64, 68, 72];
