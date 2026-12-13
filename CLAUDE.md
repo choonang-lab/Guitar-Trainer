@@ -1,5 +1,7 @@
 # CLAUDE.md — Guitar Trainer
 
+> **Read `~/app-kit/APPS.md` first** (on the owner's Mac): how the apps connect, one session per app, the `todo.json` contract for the Today hub, privacy and token rules. Update it if this change alters how apps connect.
+
 Vanilla-JS PWA for learning a song's guitar accompaniment. First song: Jay Chou's 不能说的秘密
 (大树音乐屋 tab, key G, no capo). Built 5 Dec 2026 as the one deliberate exception to the owner's
 "no new apps" rule: keep it small. 如烟 · Mastery Path (`~/Ru-Yan-Guitar`) is a separate app and
