@@ -202,10 +202,10 @@ ok(/1 of 3 this week/.test(G.views.today()), 'Sunday shows 1 of 3');
 
 /* undo today */
 G.setNow(new Date(2026, 11, 8, 9, 0)); G.markDay();
-ok(/Undo today/.test(G.views.today()) && !/I played from the PDF today/.test(G.views.today()), 'a ticked day offers Undo today');
+ok(/Undo today/.test(G.views.today()) && !/I practised without the app today/.test(G.views.today()), 'a ticked day offers Undo today');
 G.unmarkDay();
 ok(!G.weekDots().find((x) => x.today).on && G.D.days['2026-12-08'] === null, 'undo clears today and leaves a tombstone');
-ok(/I played from the PDF today/.test(G.views.today()) && !/Undo today/.test(G.views.today()), 'after undo, the tick button is back');
+ok(/I practised without the app today/.test(G.views.today()) && !/Undo today/.test(G.views.today()), 'after undo, the tick button is back');
 G.mergeIn({ v: 1, days: { '2026-12-08': 1 }, parts: {}, drills: {} });
 ok(G.D.days['2026-12-08'] === null, 'restoring an old backup does not bring an undone day back');
 G.markDay(); ok(G.weekDots().find((x) => x.today).on, 'ticking again after undo works');

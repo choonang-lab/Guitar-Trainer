@@ -426,7 +426,7 @@ function viewToday() {
     '<section class="ak-card"><div class="split"><div class="ak-card-h">This week</div>' + (played ? '<span class="ak-tag good">Played today</span>' : '') + '</div>' +
       '<div class="gap-top">' + dotStrip() + '</div>' +
       (played ? '<div class="quick gap-top"><span class="cap">Ticked by mistake?</span><button class="ak-btn ghost" data-act="unday">Undo today</button></div>'
-        : '<button class="ak-btn ghost gap-top" data-act="pdfday">I played from the PDF today</button>') +
+        : '<button class="ak-btn ghost gap-top" data-act="pdfday">I practised without the app today</button>') +
     '</section>' +
     '<section class="ak-card"><div class="ak-card-h">Your song so far</div><div class="ak-card-s">' + solidCount() + ' of ' + SONG.learnOrder.length + ' parts solid</div><div class="gap-top">' +
       SONG.learnOrder.map((id) => { const st = partStatus(id); return '<div class="ak-row split"><span class="ak-row-l">' + esc(sec(id).name) + '</span><span class="ak-tag ' + (st === 2 ? 'good' : st === 1 ? '' : 'plain') + '">' + STATUS[st] + '</span></div>'; }).join('') +

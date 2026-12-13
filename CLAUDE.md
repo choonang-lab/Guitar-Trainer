@@ -55,7 +55,7 @@ the verse; finishing a strum stage sets the song to that strum, finishing the pi
 verse to picking. `migrateLadder()` moves v5 data (and old backup files) up one stage once, keeping
 progress. The week counts Monday to Sunday against an aim of **3 days**, the same as the Today app,
 not every day. Practice days count when a drill is logged, a session runs over a minute, the
-2-minute play is used, or "I played from the PDF today" is tapped.
+2-minute play is used, or "I practised without the app today" is tapped.
 
 ## GitHub backup + todo.json (v7, 13 Dec 2026)
 More › GitHub backup writes the Save-backup object (`backupObj()`: D with any token-like key dropped)
