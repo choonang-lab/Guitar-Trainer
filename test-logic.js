@@ -274,6 +274,63 @@ eq(G.drillState('anchor').hist.length, phone.drills.anchor.hist.length + 1, 'his
 G.mergeIn(file); eq(G.drillState('anchor').hist.length, phone.drills.anchor.hist.length + 1, 'restoring twice adds nothing');
 let threw = false; try { G.mergeIn({ hello: 1 }); } catch (e) { threw = true; } ok(threw, 'restore rejects a file that is not a backup');
 
+/* ---------- GitHub backup + todo.json for the Today hub (v7) ---------- */
+const keep = JSON.parse(JSON.stringify(G.D));
+G.D.drills = {}; G.D.parts = {};
+G.setNow(new Date(2026, 11, 9, 20, 30));   /* Wednesday 9 Dec */
+G.D.days = { '2026-12-06': 1, '2026-12-07': 1, '2026-12-08': null, '2026-12-09': 1 };
+let T = G.todoObj();
+eq(Object.keys(T), ['todo'], 'todo.json is { todo: … }');
+eq(Object.keys(T.todo), ['at', 'day', 'items', 'week'], 'todo keys: at, day, items, week');
+eq(T.todo.day, '2026-12-09', 'todo day is the local date');
+ok(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(T.todo.at), 'todo at is an ISO time');
+eq(T.todo.items.map((i) => i.t), ['Chord changes, down-strums', 'Interlude', 'Play from the top'], 'items = today’s three blocks, titled as on Today');
+eq(T.todo.items.map((i) => i.min), [3, 5, 2], 'items: 3 + 5 + 2 minutes');
+ok(T.todo.items.every((i) => Object.keys(i).join() === 't,sub,min,done' && typeof i.sub === 'string' && i.sub.length > 0 && i.sub.length <= 80), 'each item is {t, sub, min, done}, sub at most 80 characters');
+eq(T.todo.items[0].sub, 'Four down-strums a bar: G, Em7, Cadd9, Dsus4, D.', 'a long drill sub is cut to its first sentence');
+eq(T.todo.items[1].sub, G.blocks()[1].sub, 'a short sub is kept whole');
+ok(T.todo.items.every((i) => i.done === true), 'played today: every block done');
+eq(T.todo.week, { n: 2, aim: 3, days: ['2026-12-07', '2026-12-09'] }, 'week: Monday to Sunday, last Sunday and an undone day not counted');
+eq(JSON.parse(JSON.stringify(T)), T, 'todo survives JSON');
+ok(!/[一-鿿]/.test(JSON.stringify(T)), 'todo carries no Chinese text (no lyrics, no title)');
+G.D.days['2026-12-09'] = null; T = G.todoObj();
+ok(T.todo.items.every((i) => i.done === false) && T.todo.week.n === 1, 'not played today: nothing done, 1 day this week');
+G.setNow(new Date(2026, 11, 14, 7, 0)); T = G.todoObj();
+eq([T.todo.day, T.todo.week.n, T.todo.week.days], ['2026-12-14', 0, []], 'a new Monday: a new week');
+const longS = 'word '.repeat(30).trim();
+ok(G.shortSub(longS).length <= 80 && /…$/.test(G.shortSub(longS)), 'a long sub with no full stop is cut at a word with an ellipsis');
+/* the public app repo is refused, whatever the case */
+['guitar-trainer', 'Guitar-Trainer', 'GUITAR-TRAINER', ' guitar-trainer '].forEach((r) => ok(G.isAppRepo(r), 'refuses the public app repo: "' + r + '"'));
+['guitar-trainer-data', 'Guitar-Trainer-Data', 'my-guitar-trainer', ''].forEach((r) => ok(!G.isAppRepo(r), 'allows "' + r + '"'));
+/* guard: a wiped phone never overwrites the GitHub copy */
+const daysN = (n) => { const o = {}; for (let i = 1; i <= n; i++) o['2026-11-' + (i < 10 ? '0' : '') + i] = 1; return { v: 1, days: o }; };
+eq(G.ghGuard(daysN(10), { v: 1, days: {} }), { gh: 10, phone: 0 }, 'guard blocks a wiped phone (10 days on GitHub, 0 here)');
+eq(G.ghGuard(daysN(10), daysN(7)), { gh: 10, phone: 7 }, 'guard blocks under 80%');
+eq(G.ghGuard(daysN(10), daysN(8)), null, 'guard allows 80% and up');
+eq(G.ghGuard(daysN(2), { v: 1, days: {} }), null, 'guard allows when GitHub holds under 3 days');
+eq(G.ghGuard({ v: 1, days: { a: null, b: null, c: null } }, { v: 1, days: {} }), null, 'undone days are not practice days');
+/* change check: the date is in the hash, the backup timestamp is not */
+const bk0 = G.backupObj();
+const hA = G.ghHash(G.ghHashInput(bk0, '2026-12-14')), hB = G.ghHash(G.ghHashInput(bk0, '2026-12-15'));
+ok(hA !== hB, 'hash changes with the date: the first open each day pushes');
+eq(G.ghHash(G.ghHashInput(Object.assign({}, bk0, { lastBackup: { at: '2026-12-14T01:00:00Z' } }), '2026-12-14')), hA, 'hash ignores the backup timestamp');
+ok(G.ghHash(G.ghHashInput(Object.assign({}, bk0, { days: { '2026-12-14': 1 } }), '2026-12-14')) !== hA, 'hash changes with practice');
+G.D.drills = {}; G.todoObj(); const hC = G.ghHash(G.ghHashInput(G.backupObj(), 'x')); G.todoObj();
+eq(G.ghHash(G.ghHashInput(G.backupObj(), 'x')), hC, 'building todo.json settles drill state, so the next check finds nothing changed');
+/* the token never leaves gt_gh */
+ok(!G.ghOn(), 'GitHub backup off until configured');
+ok(/placeholder="guitar-trainer-data" value=""/.test(G.views.more()), 'repo box: grey placeholder, empty value');
+store.gt_gh = JSON.stringify({ owner: 'someone', repo: 'guitar-trainer-data', token: 'ghp_TESTONLY_not_real' });
+ok(G.ghOn(), 'configured: on');
+G.D.token = 'ghp_TESTONLY_not_real'; G.D.set.ghToken = 'ghp_TESTONLY_not_real';   /* even if one ever slipped into D */
+const bkTxt = JSON.stringify(G.backupObj()), tdTxt = JSON.stringify(G.todoObj()), moreTxt = G.views.more();
+ok(!bkTxt.includes('ghp_TESTONLY') && !/token/i.test(bkTxt), 'token never in the backup');
+ok(!tdTxt.includes('ghp_TESTONLY') && !/token/i.test(tdTxt), 'token never in todo.json');
+ok(!moreTxt.includes('ghp_TESTONLY') && /\(saved, leave blank to keep\)/.test(moreTxt) && /Forget token/.test(moreTxt), 'More shows the token as saved, never its value');
+ok(/never in a backup/.test(moreTxt) && /Back up anyway/.test(moreTxt) && /Restore from GitHub/.test(moreTxt), 'GitHub card: note and buttons');
+delete G.D.token; delete G.D.set.ghToken; delete store.gt_gh;
+G.D = keep; G.setNow(new Date(2026, 11, 7, 9, 0));
+
 /* ---------- iPhone audio: plays with the silent switch on, recovers from interruptions ---------- */
 const eng = fs.readFileSync(path.join(dir, 'engine.js'), 'utf8');
 ok(/audioSession\.type = 'playback'/.test(eng), 'engine asks iOS for playback audio (ignores the silent switch)');

@@ -33,7 +33,8 @@ stays separate.
    `.ak :where(button,…)` instead. Keep that, or button labels turn dark.
 4. **No lyrics in the public repo.** The owner follows the words in their own PDF, and the bar
    numbers match it.
-5. Storage: `localStorage` `gt_data` (days, drills, parts, settings) and `gt_theme`. Restoring
+5. Storage: `localStorage` `gt_data` (days, drills, parts, settings), `gt_theme`, and (v7) `gt_gh`
+   (GitHub config incl. token) + `gt_gh_hash`/`gt_gh_hash_at` (last push). Restoring
    merges and never lowers a ladder. **Never rename the repo**: the URL is where iPhone keeps
    the data.
 6. Deploy only when the owner says so ("push and merge"). Work on a branch.
@@ -55,3 +56,24 @@ verse to picking. `migrateLadder()` moves v5 data (and old backup files) up one 
 progress. The week counts Monday to Sunday against an aim of **3 days**, the same as the Today app,
 not every day. Practice days count when a drill is logged, a session runs over a minute, the
 2-minute play is used, or "I played from the PDF today" is tapped.
+
+## GitHub backup + todo.json (v7, 13 Dec 2026)
+More › GitHub backup writes the Save-backup object (`backupObj()`: D with any token-like key dropped)
+to `guitar-trainer.json` in a **private** repo (`<owner>/guitar-trainer-data`) via the contents API,
+then writes `todo.json` beside it for the Today hub (read-only there). Same pattern as The Rebuild
+(`~/Hyrox-Prep`, `ghPush`/`ghPutTodo`).
+- **Token**: only in `gt_gh` on the phone. Never in a backup file, todo.json or the page.
+- **Public repo refused**: `isAppRepo()` matches `/^guitar-trainer$/i` (GitHub names are
+  case-insensitive), checked before the config is stored and again before any push.
+- **When**: 8 s after any `save()`, on `visibilitychange` to hidden, on `online`, and 4 s after
+  startup. Skipped when `ghHash(ghHashInput(backup, today))` equals `gt_gh_hash`; the hash ignores
+  `lastBackup` and includes the date, so the first open each day always pushes (todo.json stays
+  current). One push at a time; 3 attempts on 409/422 with a fresh sha.
+- **Guard** (`ghGuard`): no push when GitHub holds >= 3 practice days and this phone < 80% of
+  them (wiped phone); the owner restores from GitHub first or taps Back up anyway.
+  Restore from GitHub uses `mergeIn()` (merge, never lowers a ladder).
+- **todo.json contract** (the Today app parses this, keep the shape):
+  `{"todo":{"at":ISO,"day":"YYYY-MM-DD" (local),"items":[{"t","sub" (<=80 chars),"min","done"}x3],
+  "week":{"n","aim":3,"days":[...]}}}`. items = `blocks()` (drill 3, part 5, top 2) titled as on
+  Today; `done` = today is a practice day (blocks aren't tracked separately); week = `weekDots()`
+  Monday to Sunday. `todoObj()` is built before the hash because `blocks()` creates drill state.

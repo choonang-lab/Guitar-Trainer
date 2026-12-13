@@ -173,6 +173,14 @@ body{min-height:100vh}
 .tempos .ak-chip{padding:8px 0}
 .quick{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
 a{color:var(--accent)}
+/* GitHub backup fields */
+.fld{display:block;margin-top:var(--space-3)}
+.fld span{display:block;font-size:13px;font-weight:600;color:var(--ink-2)}
+.fld input{width:100%;min-height:var(--tap-min);padding:10px;margin-top:4px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-2)}
+.fld input::placeholder{color:var(--muted);opacity:1}
+.fld input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.gh-st{font-size:14px;color:var(--ink-2)}
+.gh-st.bad{color:var(--bad)}
 </style>
 </head>
 <body class="ak">
@@ -185,11 +193,11 @@ a{color:var(--accent)}
 </div></nav>
 <div id="sess" role="dialog" aria-modal="true" aria-label="Practice session"><div class="in" id="sessIn"></div></div>
 <div id="toast" aria-live="polite"><span class="ak-toast" id="toastT"></span></div>
-<script src="songs.js?v=6"></script>
-<script src="engine.js?v=6"></script>
+<script src="songs.js?v=7"></script>
+<script src="engine.js?v=7"></script>
 <script>
 'use strict';
-const BUILD = 'v6';
+const BUILD = 'v7';
 const KEY = 'gt_data', THEME = 'gt_theme', SAMPLE_BASE = 'samples/guitar/';
 const W = window, E = W.GuitarEngine, SONG = W.SONGS[0];
 const TEMPOS = [52, 56, 60, 64, 68, 72];
@@ -226,7 +234,7 @@ function migrateLadder(o, setToo) {
   }
   return true;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} ghSoon(); }
 function markDay() { D.days[todayStr()] = 1; save(); }
 /* undo: a cleared day is stored as null, so restoring an old backup can't bring it back */
 function unmarkDay() { D.days[todayStr()] = null; save(); }
@@ -476,6 +484,7 @@ function viewMore() {
     '<section class="ak-card"><div class="ak-card-h">Backup</div><div class="ak-card-s">Your practice lives on this phone. Deleting the home-screen icon deletes it, so save a file now and then.</div>' +
       '<div class="ak-btns gap-top"><button class="ak-btn" data-act="savefile">Save backup file</button><label class="ak-btn ghost">Restore from file<input type="file" accept="application/json,.json" data-act="restorefile" hidden></label></div>' +
       '<div class="cap gap-top">' + (lb ? 'Last backup: ' + esc(lb.at.slice(0, 10)) + '.' : 'No backup yet.') + ' Restoring keeps what is on this phone and adds what is missing.</div></section>' +
+    ghCard() +
     '<section class="ak-card"><div class="ak-card-h">About</div><div class="small gap-top">' +
       esc(SONG.title) + ': chords, strum and picking from the ' + esc(SONG.source) + ' in your PDF. The tempo (' + GOAL + ') is approximate.<br><br>' +
       'Guitar sound: acoustic guitar samples recorded by the University of Iowa Electronic Music Studios, via tonejs-instruments (N. Brosowsky). Licence: <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">CC BY 3.0</a>.</div></section>' +
@@ -592,12 +601,167 @@ function download(text, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 async function saveFile() {
-  const text = JSON.stringify(D, null, 1), name = 'guitar-trainer-' + todayStr() + '.json';
+  const text = JSON.stringify(backupObj(), null, 1), name = 'guitar-trainer-' + todayStr() + '.json';
   try {
     const file = new File([text], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); D.lastBackup = { at: new Date().toISOString() }; save(); render(); toast('Backup saved'); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   download(text, name); D.lastBackup = { at: new Date().toISOString() }; save(); render(); toast('Backup downloaded');
+}
+
+/* ---------- GitHub backup and todo.json (v7) ----------
+   The same object as Save backup file, written to a PRIVATE repo (guitar-trainer.json) through the
+   contents API, plus a small todo.json beside it that the Today hub reads (today's three blocks and
+   this week's days). The config, token included, lives in its own key (gt_gh) and is never in a
+   backup or in todo.json. Pushes 8 s after a save, when the app goes to the background, and on
+   startup, only when the data (or the date) changed. Guard: never overwrites a GitHub copy that
+   holds clearly more practice days than this phone (a wiped or reinstalled phone) unless
+   Back up anyway; Restore from GitHub first. */
+const GHK = 'gt_gh', GHH = 'gt_gh_hash', GH_FILE = 'guitar-trainer.json', GH_TODO = 'todo.json';
+const GH_APP_REPO = 'That is the public app repo. Use the private one ending in -data.';
+let ghBusy = false, ghAgain = false, ghT = null, ghMsg = '';
+/* the backup: D, with anything token-like dropped at any depth (belt and braces: the token lives in gt_gh) */
+function backupObj() { return JSON.parse(JSON.stringify(D, (k, v) => (/token/i.test(k) ? undefined : v))); }
+/* what the change check hashes: the backup without its timestamp, plus today's date, so the first open each day pushes */
+function ghHashInput(b, day) { return JSON.stringify(Object.assign({}, b, { lastBackup: null })) + '|' + day; }
+function ghHash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return str.length + ':' + h; }
+/* GitHub repo names are case-insensitive: Guitar-Trainer is the public app repo too */
+function isAppRepo(repo) { return /^guitar-trainer$/i.test(String(repo || '').trim()); }
+function practiceDays(o) { const d = (o && o.days) || {}; return Object.keys(d).filter((k) => d[k]).length; }
+/* null = fine to push; otherwise the counts that stop it */
+function ghGuard(remote, local) {
+  const r = practiceDays(remote), p = practiceDays(local);
+  return r >= 3 && p < r * 0.8 ? { gh: r, phone: p } : null;
+}
+function shortSub(s) {
+  s = String(s || '');
+  if (s.length <= 80) return s;
+  const m = s.match(/^[\s\S]*?\.(?=\s|$)/), first = m ? m[0] : s;
+  if (first.length <= 80) return first;
+  return s.slice(0, 79).replace(/\s+\S*$/, '') + '…';
+}
+/* todo.json for the Today hub: today's three blocks and this week, Monday to Sunday */
+function todoObj() {
+  const td = todayStr(), played = !!D.days[td], on = weekDots().filter((x) => x.on);
+  return { todo: { at: now().toISOString(), day: td,
+    items: blocks().map((b) => ({ t: b.title, sub: shortSub(b.sub), min: b.min, done: played })),
+    week: { n: on.length, aim: AIM, days: on.map((x) => x.d) } } };
+}
+function ghCfg() { try { return JSON.parse(localStorage.getItem(GHK)) || {}; } catch (e) { return {}; } }
+function ghOn(g) { g = g || ghCfg(); return !!(g.owner && g.repo && g.token); }
+function ghUrl(g, file) { return 'https://api.github.com/repos/' + encodeURIComponent(g.owner) + '/' + encodeURIComponent(g.repo) + '/contents/' + file; }
+function ghHdr(g, raw) { return { Authorization: 'Bearer ' + g.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; }
+function ghErr(st) { return ({ 401: 'token rejected (expired or mistyped)', 403: 'token has no write access to this repo', 404: 'repo not found, or the token does not cover it', 409: 'conflict, will retry', 422: 'GitHub rejected the file' })[st] || ('GitHub error ' + st); }
+function ghB64e(str) { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function ghB64d(s) { const bin = atob(s.replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+function ghAgo(iso) {
+  const d = new Date(iso), n = new Date();
+  return d.toDateString() === n.toDateString() ? 'today ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+function ghIdle() {
+  if (!ghOn()) return 'Off. Fill in the three boxes, then Save and back up.';
+  const at = localStorage.getItem(GHH + '_at');
+  return 'On. Backs up by itself a few seconds after you practise, and when you leave the app.' + (at ? ' Last: ' + ghAgo(at) + '.' : '');
+}
+/* status line: updated in place, so typing in the boxes is not lost */
+function ghBad(m) { return /fail|more practice|public app repo|fill in account|not a guitar/i.test(m || ''); }
+function ghSay(m) {
+  ghMsg = m; const el = document.getElementById('ghStat'); if (!el) return;
+  el.textContent = m; el.className = 'gh-st gap-top' + (ghBad(m) ? ' bad' : '');
+}
+async function ghGet(g, file) {
+  const r = await fetch(ghUrl(g, file) + '?t=' + Date.now(), { headers: ghHdr(g), cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(ghErr(r.status));
+  const j = await r.json(); let txt;
+  if (j.content && j.encoding === 'base64') txt = ghB64d(j.content);
+  else { const r2 = await fetch(ghUrl(g, file) + '?raw=' + Date.now(), { headers: ghHdr(g, true), cache: 'no-store' }); if (!r2.ok) throw new Error(ghErr(r2.status)); txt = await r2.text(); }
+  let data = null; try { data = JSON.parse(txt); } catch (e) {}
+  return { sha: j.sha, data };
+}
+async function ghPut(g, file, text, msg, sha) {
+  const body = { message: msg, content: ghB64e(text) }; if (sha) body.sha = sha;
+  return fetch(ghUrl(g, file), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHdr(g)), body: JSON.stringify(body) });
+}
+/* after every backup: todo.json (sha first, then PUT); a failure here never fails the backup */
+async function ghPutTodo(g, td) {
+  try {
+    const text = JSON.stringify(td || todoObj());
+    for (let a = 0; a < 3; a++) {
+      const r = await fetch(ghUrl(g, GH_TODO) + '?t=' + Date.now(), { headers: ghHdr(g), cache: 'no-store' });
+      const sha = r.ok ? (await r.json()).sha : null;
+      const p = await ghPut(g, GH_TODO, text, 'Today list ' + todayStr(), sha);
+      if (p.ok || (p.status !== 409 && p.status !== 422)) return;
+    }
+  } catch (e) {}
+}
+function ghSoon() { if (!ghOn()) return; clearTimeout(ghT); ghT = setTimeout(() => ghPush(false), 8000); }
+async function ghPush(force) {
+  const g = ghCfg();
+  if (!ghOn(g) || (W.navigator && W.navigator.onLine === false)) return;
+  if (isAppRepo(g.repo)) { ghSay(GH_APP_REPO); return; }
+  if (ghBusy) { ghAgain = true; return; }
+  /* todo first: blocks() creates a drill's state on first use, so the backup and its hash then match */
+  const td = todoObj(), b = backupObj(), h = ghHash(ghHashInput(b, todayStr()));
+  if (!force && localStorage.getItem(GHH) === h) return;
+  ghBusy = true; ghSay('Backing up…');
+  try {
+    for (let a = 0; a < 3; a++) {
+      const cur = await ghGet(g, GH_FILE);
+      if (cur && cur.data && !force) {
+        const v = ghGuard(cur.data, b);
+        if (v) { ghSay('Not backed up: GitHub holds more practice days than this phone (' + v.gh + ' vs ' + v.phone + '). Restore from GitHub first, or Back up anyway.'); return; }
+      }
+      const at = new Date().toISOString();
+      const r = await ghPut(g, GH_FILE, JSON.stringify(b, null, 1), 'Backup ' + at, cur && cur.sha);
+      if (r.ok) {
+        localStorage.setItem(GHH, h); localStorage.setItem(GHH + '_at', at);
+        await ghPutTodo(g, td);
+        ghSay('Backed up to GitHub ' + ghAgo(at) + '.'); return;
+      }
+      if (r.status !== 409 && r.status !== 422) throw new Error(ghErr(r.status));
+    }
+    throw new Error('kept conflicting, try again');
+  } catch (e) { ghSay('Backup failed: ' + e.message); }
+  finally { ghBusy = false; if (ghAgain) { ghAgain = false; setTimeout(() => ghPush(false), 1000); } }
+}
+/* read the three boxes; refuse the public app repo before anything is stored */
+function ghVals() {
+  const g = ghCfg(), o = $('#gh-owner').value.trim(), r = $('#gh-repo').value.trim(), t = $('#gh-token').value.trim();
+  if (isAppRepo(r)) { ghSay(GH_APP_REPO); return null; }
+  g.owner = o; g.repo = r; if (t) g.token = t;
+  localStorage.setItem(GHK, JSON.stringify(g)); return g;
+}
+async function ghSave() {
+  const g = ghVals(); if (!g) return;
+  if (!ghOn(g)) { ghSay('Fill in account, repo and token.'); return; }
+  localStorage.removeItem(GHH); ghMsg = ''; render();
+  await ghPush(false);
+}
+async function ghRestore() {
+  const g = ghVals(); if (!g) return;
+  if (!ghOn(g)) { ghSay('Fill in account, repo and token.'); return; }
+  ghSay('Reading GitHub…');
+  try {
+    const cur = await ghGet(g, GH_FILE);
+    if (!cur || !cur.data) { ghSay('No backup in that repo yet.'); return; }
+    let n;
+    try { n = mergeIn(cur.data); } catch (e) { ghSay('The file on GitHub is not a Guitar Trainer backup.'); return; }
+    ghMsg = 'Restored from GitHub: ' + n + ' day' + (n === 1 ? '' : 's') + ' added.';
+    render(); toast('Restored ' + n + ' day' + (n === 1 ? '' : 's'));
+  } catch (e) { ghSay('Restore failed: ' + e.message); }
+}
+function ghForget() { const g = ghCfg(); delete g.token; localStorage.setItem(GHK, JSON.stringify(g)); ghMsg = ''; render(); toast('Token forgotten'); }
+function ghCard() {
+  const g = ghCfg();
+  return '<section class="ak-card"><div class="ak-card-h">GitHub backup</div><div class="ak-card-s">Backs up to a private GitHub repo by itself, and sends today’s session to the Today app.</div>' +
+    '<div class="gh-st gap-top' + (ghBad(ghMsg) ? ' bad' : '') + '" id="ghStat">' + esc(ghMsg || ghIdle()) + '</div>' +
+    '<label class="fld"><span>GitHub account</span><input id="gh-owner" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(g.owner || '') + '"></label>' +
+    '<label class="fld"><span>Private repo (ends in -data)</span><input id="gh-repo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="guitar-trainer-data" value="' + esc(g.repo || '') + '"></label>' +
+    '<label class="fld"><span>Token' + (g.token ? ' (saved, leave blank to keep)' : '') + '</span><input id="gh-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (g.token ? '••••••••' : 'github_pat_…') + '"></label>' +
+    '<div class="ak-btns gap-top"><button class="ak-btn" data-act="ghsave">Save and back up</button><button class="ak-btn ghost" data-act="ghrestore">Restore from GitHub</button></div>' +
+    '<div class="ak-btns gap-top"><button class="ak-btn ghost" data-act="ghforce">Back up anyway</button>' + (g.token ? '<button class="ak-btn ghost" data-act="ghforget">Forget token</button>' : '') + '</div>' +
+    '<div class="cap gap-top">Use a private repo only. The token stays on this phone and is never in a backup.</div></section>';
 }
 
 /* ---------- events ---------- */
@@ -621,6 +785,10 @@ function wire() {
     if (a === 'sessnext') { if (playing) E.stop(); playing = null; if (sess.i < 2) { sess.i++; sess.t0 = Date.now(); render(); $('#sess').scrollTo(0, 0); } else closeSession(true); return; }
     if (a === 'sessend') return closeSession(false);
     if (a === 'savefile') return saveFile();
+    if (a === 'ghsave') return ghSave();
+    if (a === 'ghrestore') return ghRestore();
+    if (a === 'ghforce') return ghPush(true);
+    if (a === 'ghforget') return ghForget();
   });
   document.addEventListener('change', (e) => {
     const el = e.target; if (el.dataset.act !== 'restorefile' || !el.files || !el.files[0]) return;
@@ -632,11 +800,15 @@ function wire() {
 
 W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, unmarkDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillOpts, stageOf, migrateLadder,
   nextPart, partStatus, setPart, topRange, solidCount, blocks, mergeIn, todayStr, setNow: (d) => { NOW = d; },
+  backupObj, todoObj, ghHashInput, ghHash, isAppRepo, ghGuard, shortSub, ghCfg, ghOn, ghPush, ghCard,
   views: { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore, sess: () => viewSess(), tabGrid, tabSVG, diagram },
   setSess: (s) => { sess = s; }, SONG };
 if (!W.__TEST__) {
   load(); wire(); render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.hidden && ghOn()) { clearTimeout(ghT); ghPush(false); } });
+  W.addEventListener('online', ghSoon);
+  if (ghOn()) setTimeout(() => ghPush(false), 4000);
 }
 </script>
 </body>
