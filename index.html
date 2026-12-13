@@ -84,6 +84,8 @@
 .ak-dot{width:var(--dot-size);height:var(--dot-size);border-radius:50%;background:var(--dot);flex:none}
 .ak-dot.g{background:var(--good)}.ak-dot.b{background:var(--bad)}
 .ak-dot.t{outline:2px solid var(--accent);outline-offset:1px}
+.ak-dot.later{opacity:.45}
+.ak-seg[data-act="strumset"]{white-space:nowrap;padding-left:4px;padding-right:4px}
 .ak-dots .n{margin-left:6px}
 .ak-tabbar{display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px}
 .ak-tab{flex:1;min-height:var(--tap-min);background:none;border:0;border-radius:10px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
@@ -183,11 +185,11 @@ a{color:var(--accent)}
 </div></nav>
 <div id="sess" role="dialog" aria-modal="true" aria-label="Practice session"><div class="in" id="sessIn"></div></div>
 <div id="toast" aria-live="polite"><span class="ak-toast" id="toastT"></span></div>
-<script src="songs.js?v=5"></script>
-<script src="engine.js?v=5"></script>
+<script src="songs.js?v=6"></script>
+<script src="engine.js?v=6"></script>
 <script>
 'use strict';
-const BUILD = 'v5';
+const BUILD = 'v6';
 const KEY = 'gt_data', THEME = 'gt_theme', SAMPLE_BASE = 'samples/guitar/';
 const W = window, E = W.GuitarEngine, SONG = W.SONGS[0];
 const TEMPOS = [52, 56, 60, 64, 68, 72];
@@ -201,19 +203,38 @@ function todayStr() { return dayStr(now()); }
 function addDays(d, n) { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
 
 /* ---------- data ---------- */
-function fresh() { return { v: 1, days: {}, drills: {}, parts: {}, set: { strum: 'starter', verse: 'pick', bpm: 60 }, lastBackup: null }; }
+function fresh() { return { v: 1, days: {}, drills: {}, parts: {}, set: { strum: 'down', verse: 'simple', bpm: 60 }, lastBackup: null }; }
 let D = fresh();
 function load() {
   try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && j.v === 1) D = Object.assign(fresh(), j, { set: Object.assign(fresh().set, j.set || {}) }); } catch (e) { D = fresh(); }
+  if (migrateLadder(D, true)) save();
   return D;
+}
+/* v6, once per phone (and per old backup file): the beginner's ladder. The strum drill gained a
+   first stage (down, down-up) and the picking drill a first stage (thumb and finger together), so
+   old levels and history move up one stage. Progress already made is kept. With setToo, the song's
+   play-along settles on what you can already play: down-strums and simple strum to start. */
+function migrateLadder(o, setToo) {
+  if (o.mig && o.mig.ladder1) return false;
+  o.mig = Object.assign({}, o.mig, { ladder1: 1 });
+  const dr = o.drills || {}, st = dr.strum, pk = dr.pick;
+  if (st && st.hist && st.hist.length) { st.hist.forEach((h) => { h.lv = (h.lv || 0) + 1; }); st.level = (st.level || 0) + 1; }
+  if (pk && pk.hist && pk.hist.some((h) => h.ok)) { pk.hist.forEach((h) => { h.lv = 1; }); pk.level = 1; }
+  if (setToo && o.set) {
+    o.set.strum = st && st.done ? 'tab' : ['down', 'du', 'starter'][(st && st.level) || 0];
+    o.set.verse = pk && pk.done ? 'pick' : 'simple';
+  }
+  return true;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} }
 function markDay() { D.days[todayStr()] = 1; save(); }
 /* undo: a cleared day is stored as null, so restoring an old backup can't bring it back */
 function unmarkDay() { D.days[todayStr()] = null; save(); }
+/* this week, Monday to Sunday; the aim is 3 days (the same aim as the Today app), not every day */
+const AIM = 3;
 function weekDots() {
-  const t = now(), out = [];
-  for (let i = 6; i >= 0; i--) { const d = dayStr(addDays(t, -i)); out.push({ d, on: !!D.days[d], today: i === 0 }); }
+  const t = now(), mon = addDays(t, -((t.getDay() + 6) % 7)), td = todayStr(), out = [];
+  for (let i = 0; i < 7; i++) { const d = dayStr(addDays(mon, i)); out.push({ d, on: !!D.days[d], today: d === td, later: d > td }); }
   return out;
 }
 
@@ -230,7 +251,9 @@ function cleansNow(id) {
   const s = drillState(id);
   return s.hist.filter((h) => h.ok && h.bpm === s.bpm && (h.lv || 0) === s.level).length;
 }
-function drillPattern(id) { const def = drillDef(id); return def.strum && drillState(id).level === 0 ? 'starter' : (def.strum ? 'tab' : D.set.strum); }
+function stageOf(id) { const def = drillDef(id); return def.stages ? def.stages[Math.min(drillState(id).level, def.stages.length - 1)] : null; }
+/* how the band plays a drill: down-strums and the full picking unless the drill or its stage says otherwise */
+function drillOpts(id) { const def = drillDef(id), sg = stageOf(id); return Object.assign({ strum: 'down', verse: 'pick' }, def.opts || {}, sg ? sg.opts : {}); }
 /* log one run at the current tempo; two clean runs move the ladder up */
 function logDrill(id, ok) {
   const def = drillDef(id), s = drillState(id);
@@ -239,18 +262,23 @@ function logDrill(id, ok) {
   let msg = ok ? 'Clean at ' + s.bpm : 'Logged. Same tempo next time';
   if (ok && cleansNow(id) >= 2 && !s.done) {
     if (s.bpm < GOAL) { s.bpm = Math.min(GOAL, s.bpm + STEP); msg = 'Up to ' + s.bpm + ' bpm'; }
-    else if (def.strum && s.level === 0) { s.level = 1; s.bpm = def.start; D.set.strum = 'tab'; msg = 'Starter done. Now the tab pattern'; }
-    else { s.done = true; msg = def.name + ': done at ' + GOAL; }
+    else {
+      const sg = stageOf(id);
+      if (sg && sg.opts.strum) D.set.strum = sg.opts.strum;   /* the song plays what you can now play */
+      if (def.stages && s.level < def.stages.length - 1) { s.level++; s.bpm = def.start; msg = sg.name + ': done. Next: ' + def.stages[s.level].name; }
+      else { s.done = true; if (sg && sg.opts.verse === 'pick') D.set.verse = 'pick'; msg = def.name + ': done at ' + GOAL; }
+    }
   }
   markDay();
   return msg;
 }
-/* the drill for today: not finished, least recently practised, list order breaks ties */
+/* the drill for today: the first unfinished one, in ladder order; once all are done, the least
+   recently practised (list order breaks ties) */
 function nextDrill() {
   const order = SONG.drills.map((d) => d.id);
   const open = order.filter((id) => !drillState(id).done);
-  const pool = open.length ? open : order;
-  return pool.slice().sort((a, b) => {
+  if (open.length) return open[0];
+  return order.slice().sort((a, b) => {
     const la = drillState(a).last || '', lb = drillState(b).last || '';
     return la === lb ? order.indexOf(a) - order.indexOf(b) : (la < lb ? -1 : 1);
   })[0];
@@ -288,8 +316,8 @@ function header(eyebrow, title) { return '<header class="ak-header"><div class="
 function dateLine() { return now().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
 function dotStrip() {
   const w = weekDots(), n = w.filter((x) => x.on).length;
-  return '<div class="ak-dots" aria-label="' + n + ' of the last 7 days">' + w.map((x) => '<span class="ak-dot' + (x.on ? ' g' : '') + (x.today ? ' t' : '') + '"></span>').join('') +
-    '<span class="n">' + n + ' of 7 days</span></div>';
+  return '<div class="ak-dots" aria-label="' + n + ' of ' + AIM + ' this week">' + w.map((x) => '<span class="ak-dot' + (x.on ? ' g' : '') + (x.today ? ' t' : '') + (x.later ? ' later' : '') + '"></span>').join('') +
+    '<span class="n">' + n + ' of ' + AIM + ' this week' + (n >= AIM ? ' ✓' : '') + '</span></div>';
 }
 function diagram(name, small) {
   const sh = SONG.shapes[name]; if (!sh) return '';
@@ -402,8 +430,8 @@ function viewSong() {
   return '<div class="stack">' + header(SONG.artist + ' · ' + SONG.source, SONG.title) +
     '<section class="ak-card"><div class="ak-card-h">Play along</div><div class="ak-card-s">Every play starts with a 4-click count-in. ' + GOAL + ' is about the record’s tempo.</div>' +
       '<div class="lbl gap-top">Tempo</div>' + tempoChips(D.set.bpm, 'songbpm') +
-      '<div class="lbl">Chorus strum</div>' + segs('strumset', [['starter', 'Starter'], ['tab', 'Tab pattern']], D.set.strum) +
-      '<div class="lbl">Intro and verse</div>' + segs('verseset', [['pick', 'Picking'], ['simple', 'Simple strum']], D.set.verse) +
+      '<div class="lbl">Chorus strum</div>' + segs('strumset', [['down', 'Down'], ['du', 'Down-up'], ['starter', 'Starter'], ['tab', 'Tab']], D.set.strum) +
+      '<div class="lbl">Intro and verse</div>' + segs('verseset', [['simple', 'Simple strum'], ['pick', 'Picking']], D.set.verse) +
       '<div class="cap" style="margin-top:6px">' + (D.set.verse === 'simple' ? esc(simple) + '. Swap back to picking when you can.' : 'Picking too much for now? Simple strum plays G, Em7, C and D.') + '</div>' +
       '<div class="ak-btns gap-top">' + playBtns('all') + '</div>' + tabLegend() +
     '</section>' +
@@ -423,10 +451,12 @@ function viewSong() {
 }
 function drillCard(def) {
   const s = drillState(def.id), r = rungs(def), c = cleansNow(def.id);
-  const lv = def.strum ? '<div class="cap">' + (s.level === 0 ? 'Stage 1 of 2: Starter pattern' : 'Stage 2 of 2: the tab pattern') + '</div>' : '';
-  return '<section class="ak-card"><div class="split"><div class="ak-card-h">' + esc(def.name) + '</div>' + (s.done ? '<span class="ak-tag good">Done</span>' : '') + '</div>' +
+  const sg = stageOf(def.id), lv = sg ? '<div class="cap">Stage ' + (s.level + 1) + ' of ' + def.stages.length + ': ' + esc(sg.name) + '</div>' : '';
+  const step = SONG.drills.indexOf(def) + 1, cur = nextDrill() === def.id;
+  return '<section class="ak-card"><div class="ak-eyebrow">Step ' + step + ' of ' + SONG.drills.length + '</div><div class="split"><div class="ak-card-h">' + esc(def.name) + '</div>' +
+    (s.done ? '<span class="ak-tag good">Done</span>' : cur ? '<span class="ak-tag">Now</span>' : '<span class="ak-tag plain">Later</span>') + '</div>' +
     '<div class="small" style="margin-top:4px">' + esc(def.what) + '</div><div class="cap" style="margin-top:4px">' + esc(def.why) + '</div>' +
-    tabGrid(def.from, def.to, 'drill-' + def.id, { strum: drillPattern(def.id), verse: 'pick' }) + lv +
+    tabGrid(def.from, def.to, 'drill-' + def.id, drillOpts(def.id)) + lv +
     '<div class="ladder" aria-label="Tempo ladder">' + r.map((b, i) => (i ? '<span class="rung-sep">›</span>' : '') + '<span class="rung' + (s.done || b < s.bpm ? ' passed' : (b === s.bpm ? ' cur' : '')) + '">' + b + '</span>').join('') + '</div>' +
     (s.done ? '<div class="cap">Clean at ' + GOAL + '. Play it now and then to keep it.</div>'
       : '<div class="cap">Now: <span class="num">' + s.bpm + '</span> bpm · ' + c + ' of 2 clean runs</div>') +
@@ -435,8 +465,8 @@ function drillCard(def) {
     '</section>';
 }
 function viewDrills() {
-  return '<div class="stack">' + header(SONG.drills.length + ' drills · about 3 minutes each', 'Drills') +
-    '<div class="cap">Loop the drill with the band. Two clean runs at a tempo move you up one step.</div>' + tabLegend() +
+  return '<div class="stack">' + header(SONG.drills.length + ' steps · about 3 minutes a day', 'Drills') +
+    '<div class="cap">One step at a time, in order: Today’s session gives you the current one. Two clean runs at a tempo move you up the ladder. Later steps are here to try whenever you like.</div>' + tabLegend() +
     SONG.drills.map(drillCard).join('') + '</div>';
 }
 function viewMore() {
@@ -455,7 +485,7 @@ function viewMore() {
 /* ---------- session: drill, part, play from the top ---------- */
 let sess = null;
 function sessTarget(b) {
-  if (b.kind === 'drill') { const d = drillDef(b.id); return { from: d.from, to: d.to, bpm: drillState(b.id).bpm, scope: 'sess', strum: drillPattern(b.id) }; }
+  if (b.kind === 'drill') { const d = drillDef(b.id); return { from: d.from, to: d.to, bpm: drillState(b.id).bpm, scope: 'sess', opts: drillOpts(b.id) }; }
   if (b.kind === 'part') { if (!b.id) return { from: 1, to: songEnd(), bpm: D.set.bpm, scope: 'sess' }; const s = sec(b.id); return { from: s.first, to: lastBar(s), bpm: D.set.bpm, scope: 'sess' }; }
   const t = topRange(); return { from: t.from, to: t.to, bpm: D.set.bpm, scope: 'sess' };
 }
@@ -465,7 +495,7 @@ function viewSess() {
   return '<div class="stack">' + header('Block ' + (sess.i + 1) + ' of 3 · ' + b.min + ' min', b.title) +
     '<div class="steps3">' + sess.blocks.map((x, i) => '<span class="' + (i < sess.i ? 'done' : i === sess.i ? 'cur' : '') + '"></span>').join('') + '</div>' +
     '<div class="timer' + (left ? '' : ' up') + '" id="sessTimer">' + (left ? Math.floor(left / 60) + ':' + pad(left % 60) : 'Time') + '</div>' +
-    '<section class="ak-card"><div class="small">' + esc(b.sub) + '</div>' + tabGrid(tg.from, tg.to, 'sess', { strum: tg.strum || D.set.strum, verse: D.set.verse }) +
+    '<section class="ak-card"><div class="small">' + esc(b.sub) + '</div>' + tabGrid(tg.from, tg.to, 'sess', tg.opts || { strum: D.set.strum, verse: D.set.verse }) +
       '<div class="cap">Tempo <span class="num">' + tg.bpm + '</span>' + (b.kind === 'drill' ? ' (this drill’s step)' : '') + '</div>' +
       '<div class="ak-btns gap-top">' + playBtns('sess', ' data-sess="1"') + '</div>' +
       (b.kind === 'drill' && !st.done ? '<div class="lbl gap-top">How was that run?</div><div class="ak-segs"><button class="ak-seg" data-act="drilllog" data-id="' + b.id + '" data-ok="1">Clean</button><button class="ak-seg" data-act="drilllog" data-id="' + b.id + '" data-ok="0">Not yet</button></div><div class="cap" style="margin-top:6px">' + cleansNow(b.id) + ' of 2 clean at ' + st.bpm + '.</div>' : '') +
@@ -492,14 +522,14 @@ function scopeRange(scope) {
   if (scope === 'sess') return sessTarget(sess.blocks[sess.i]);
   const [kind, id] = scope.split('-');
   if (kind === 'sec') { const s = sec(id); return { from: s.first, to: lastBar(s), bpm: D.set.bpm }; }
-  const d = drillDef(id); return { from: d.from, to: d.to, bpm: drillState(id).bpm, strum: drillPattern(id) };
+  const d = drillDef(id); return { from: d.from, to: d.to, bpm: drillState(id).bpm, opts: drillOpts(id) };
 }
 function startPlay(scope, loop) {
   ensureSamples(); E.unlock();
   const r = scopeRange(scope);
   playing = { scope };
   E.play({ song: SONG, from: r.from, to: r.to, bpm: r.bpm, loop: !!loop, countIn: true,
-    opts: { strum: r.strum || D.set.strum, verse: D.set.verse },
+    opts: r.opts || { strum: D.set.strum, verse: D.set.verse },
     onBar: (n) => follow(scope, n),
     onEnd: () => { playing = null; document.querySelectorAll('.tabbar.now').forEach((x) => x.classList.remove('now')); render(); } });
   render();
@@ -541,6 +571,7 @@ function setTheme(v) {
 /* ---------- backup ---------- */
 function mergeIn(o) {
   if (!o || o.v !== 1 || typeof o.days !== 'object') throw new Error('Not a Guitar Trainer backup');
+  migrateLadder(o, false);
   let n = 0;
   Object.keys(o.days || {}).forEach((d) => { if (o.days[d] && !(d in D.days)) { D.days[d] = 1; n++; } });   /* the phone wins, an undone day included */
   Object.keys(o.parts || {}).forEach((k) => { D.parts[k] = Math.max(D.parts[k] || 0, o.parts[k] || 0); });
@@ -599,7 +630,7 @@ function wire() {
   });
 }
 
-W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, unmarkDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillPattern,
+W.GT = { get D() { return D; }, set D(v) { D = v; }, load, save, fresh, markDay, unmarkDay, weekDots, logDrill, nextDrill, drillState, cleansNow, rungs, drillOpts, stageOf, migrateLadder,
   nextPart, partStatus, setPart, topRange, solidCount, blocks, mergeIn, todayStr, setNow: (d) => { NOW = d; },
   views: { today: viewToday, song: viewSong, drills: viewDrills, more: viewMore, sess: () => viewSess(), tabGrid, tabSVG, diagram },
   setSess: (s) => { sess = s; }, SONG };

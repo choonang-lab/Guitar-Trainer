@@ -35,8 +35,10 @@
   /* which pattern a style plays, given the learner's settings */
   function patternFor(song, style, opts) {
     const P = song.patterns;
-    if (style === 'pick') return (opts && opts.verse === 'simple') ? P.soft : P.pick;
-    if (style === 'strum') return (opts && opts.strum === 'tab') ? P.tab : P.starter;
+    const o = opts || {}, beginner = o.strum === 'down';
+    if (style === 'pick') return o.verse === 'simple' ? (beginner ? P.down : P.soft) : (o.verse === 'pinch' && P.pinch) || P.pick;
+    if (style === 'strum') return (o.strum && P[o.strum] && !P[o.strum].steps.some((st) => st.pinch || st.n)) ? P[o.strum] : P.starter;
+    if (style === 'fill' && beginner) return P.down;   /* the muted chops wait until the strum is learned */
     return P[style] || P.starter;
   }
   function chordFor(song, name, style, opts) {

@@ -118,23 +118,68 @@ eq(G.nextPart(), 'interlude', 'first part to learn: the interlude');
 eq(G.topRange(), { from: 1, to: 4, name: 'Intro' }, 'nothing started: from the top = the intro');
 eq(G.blocks().map((b) => b.min), [3, 5, 2], 'session = 3 + 5 + 2 minutes');
 
-/* ladder */
+/* ladder: the beginner's order, one step at a time */
+eq(S.drills.map((d) => d.id), ['anchor', 'bm7e7', 'pick', 'strum'], 'ladder order: down-strum changes, chorus chords, picking, strum');
+eq(G.D.set.strum + '/' + G.D.set.verse, 'down/simple', 'a new player starts on down-strums and simple strum');
+eq(G.drillOpts('anchor').strum, 'down', 'chord-change drill plays down-strums');
+let pa = E.plan(S, 37, 37, G.drillOpts('anchor'));
+eq(pa.steps.map((x) => x.beat + x.step.d).join(' '), '0D 1D 2D 3D', 'down-strums: four downs a bar');
+pa = E.plan(S, 26, 26, G.drillOpts('bm7e7'));
+eq(pa.steps.map((x) => x.chord).join(' '), 'Bm7 Bm7 E7 E7', 'Bm7 to E7: two down-strums each');
 let st = G.drillState('anchor');
-eq(st.bpm, 56, 'anchor starts at 56');
-G.logDrill('anchor', false); eq(G.drillState('anchor').bpm, 56, 'not yet: same tempo');
-G.logDrill('anchor', true); eq(G.drillState('anchor').bpm, 56, 'one clean: same tempo');
-ok(G.logDrill('anchor', true).indexOf('60') >= 0, 'two clean: up to 60'); eq(G.drillState('anchor').bpm, 60, 'ladder moved');
+eq(st.bpm, 52, 'anchor starts at 52');
+G.logDrill('anchor', false); eq(G.drillState('anchor').bpm, 52, 'not yet: same tempo');
+G.logDrill('anchor', true); eq(G.drillState('anchor').bpm, 52, 'one clean: same tempo');
+ok(G.logDrill('anchor', true).indexOf('56') >= 0, 'two clean: up to 56'); eq(G.drillState('anchor').bpm, 56, 'ladder moved');
 eq(G.cleansNow('anchor'), 0, 'clean count resets at the new tempo');
 ok(G.D.days['2026-12-05'] === 1, 'logging a drill counts the day');
-eq(G.nextDrill(), 'strum', 'after anchor today, the next drill is one not yet practised');
+eq(G.nextDrill(), 'anchor', 'the ladder stays on step 1 until it is done');
 st = G.drillState('anchor'); st.bpm = 72; G.logDrill('anchor', true); G.logDrill('anchor', true);
 ok(G.drillState('anchor').done, 'two clean at 72: anchor done');
-eq(G.drillPattern('strum'), 'starter', 'strum drill starts on the starter pattern');
+eq(G.nextDrill(), 'bm7e7', 'then step 2');
+G.drillState('bm7e7').done = true;
+eq(G.nextDrill(), 'pick', 'then the picking');
+eq(G.drillOpts('pick').verse, 'pinch', 'picking stage 1: thumb and finger together');
+pa = E.plan(S, 5, 5, G.drillOpts('pick'));
+eq(pa.steps.map((x) => x.beat).join(' '), '0 1 2 3', 'pinch on every beat, nothing in between');
+ok(pa.steps.every((x) => x.kind === 'pick' && x.step.pinch), 'stage 1 is all pinches');
+G.drillState('pick').bpm = 72; G.logDrill('pick', true); G.logDrill('pick', true);
+eq([G.drillState('pick').level, G.drillState('pick').bpm, G.drillOpts('pick').verse], [1, 52, 'pick'], 'stage 1 clean at 72: the full figure from 52');
+eq(G.D.set.verse, 'simple', 'the song keeps simple strum until the picking is done');
+G.drillState('pick').bpm = 72; G.logDrill('pick', true); G.logDrill('pick', true);
+ok(G.drillState('pick').done && G.D.set.verse === 'pick', 'picking done: the song switches to picking');
+eq(G.nextDrill(), 'strum', 'last, the strum');
+eq(G.drillOpts('strum').strum, 'du', 'strum stage 1: down, down-up');
+pa = E.plan(S, 21, 21, G.drillOpts('strum'));
+eq(pa.steps.map((x) => x.beat + x.step.d).join(' '), '0D 1D 1.5U 2D 3D 3.5U', 'down, down-up twice');
 G.drillState('strum').bpm = 72; G.logDrill('strum', true); G.logDrill('strum', true);
-eq([G.drillState('strum').level, G.drillState('strum').bpm, G.D.set.strum], [1, 56, 'tab'], 'starter clean at 72: on to the tab pattern from 56');
-eq(G.drillPattern('strum'), 'tab', 'strum drill now plays the tab pattern');
+eq([G.drillState('strum').level, G.drillState('strum').bpm, G.D.set.strum, G.drillOpts('strum').strum], [1, 56, 'du', 'starter'], 'down-up clean at 72: the song strums down-up, the drill moves to Starter');
+G.drillState('strum').bpm = 72; G.logDrill('strum', true); G.logDrill('strum', true);
+eq([G.drillState('strum').level, G.D.set.strum, G.drillOpts('strum').strum], [2, 'starter', 'tab'], 'Starter clean: on to the tab pattern');
 ok(!G.drillState('strum').done, 'strum drill not done until the tab pattern is clean at 72');
-eq(G.rungs(S.drills[2]), [52, 56, 60, 64, 68, 72], 'bm7e7 ladder rungs');
+G.drillState('strum').bpm = 72; G.logDrill('strum', true); G.logDrill('strum', true);
+ok(G.drillState('strum').done && G.D.set.strum === 'tab', 'tab pattern clean: done, the song plays the tab strum');
+eq(G.rungs(S.drills[1]), [52, 56, 60, 64, 68, 72], 'bm7e7 ladder rungs');
+/* beginner play-along: down-strums reach the verse and the fill too */
+pa = E.plan(S, 5, 5, { strum: 'down', verse: 'simple' });
+eq(pa.steps.map((x) => x.beat + x.step.d).join(' '), '0D 1D 2D 3D', 'simple verse on down-strums for a beginner');
+pa = E.plan(S, 20, 20, { strum: 'down', verse: 'simple' });
+ok(!pa.steps.some((x) => x.step.m), 'no muted chops for a beginner');
+
+/* migration from v5: progress moves up a stage, nothing is lost */
+const old = { v: 1, days: {}, parts: {}, set: { strum: 'tab', verse: 'pick', bpm: 60 },
+  drills: { strum: { bpm: 60, level: 1, hist: [{ d: '2026-12-01', bpm: 72, ok: true, lv: 0 }, { d: '2026-12-02', bpm: 56, ok: true, lv: 1 }], done: false },
+    pick: { bpm: 56, level: 0, hist: [{ d: '2026-12-01', bpm: 52, ok: true, lv: 0 }], done: false } } };
+ok(G.migrateLadder(old, true), 'old data migrates once');
+eq([old.drills.strum.level, old.drills.strum.bpm, old.drills.strum.hist.map((h) => h.lv).join('')], [2, 60, '12'], 'old tab stage becomes stage 3, tempo kept');
+eq([old.drills.pick.level, old.drills.pick.bpm], [1, 56], 'picking already practised: straight to the full figure');
+eq(old.set.strum + '/' + old.set.verse, 'starter/simple', 'play-along settles on what is already learned');
+ok(!G.migrateLadder(old, true), 'and only once');
+const blankOld = { v: 1, set: { strum: 'starter', verse: 'pick' }, drills: { strum: { bpm: 56, level: 0, hist: [], done: false } } };
+G.migrateLadder(blankOld, true);
+eq([blankOld.drills.strum.level, blankOld.set.strum, blankOld.set.verse], [0, 'down', 'simple'], 'never practised: starts at the beginning');
+G.D.drills = {}; G.D.set.strum = 'down'; G.D.set.verse = 'simple';
+G.drillState('anchor').done = true; G.drillState('anchor').bpm = 72;   /* for the restore tests below */
 
 /* parts */
 G.setPart('chorus', 1);
@@ -148,18 +193,22 @@ eq(G.solidCount(), 1, 'one part solid');
 
 /* week */
 G.setNow(new Date(2026, 11, 7, 9, 0));
-const w = G.weekDots();
-eq(w.length, 7, '7 dots'); ok(w[4].on && !w[6].on && w[6].today, 'Saturday logged, Monday is today and empty');
+let w = G.weekDots();
+eq(w.length, 7, '7 dots, Monday to Sunday'); ok(w[0].today && !w[0].on && w[6].later, 'Monday is today: a new week, nothing yet');
+ok(/0 of 3 this week/.test(G.views.today()), 'the aim is 3 a week, not every day');
+G.setNow(new Date(2026, 11, 6, 9, 0)); w = G.weekDots();
+ok(w[5].on && w[6].today, 'Sunday: Saturday logged in the same week');
+ok(/1 of 3 this week/.test(G.views.today()), 'Sunday shows 1 of 3');
 
 /* undo today */
 G.setNow(new Date(2026, 11, 8, 9, 0)); G.markDay();
 ok(/Undo today/.test(G.views.today()) && !/I played from the PDF today/.test(G.views.today()), 'a ticked day offers Undo today');
 G.unmarkDay();
-ok(!G.weekDots()[6].on && G.D.days['2026-12-08'] === null, 'undo clears today and leaves a tombstone');
+ok(!G.weekDots().find((x) => x.today).on && G.D.days['2026-12-08'] === null, 'undo clears today and leaves a tombstone');
 ok(/I played from the PDF today/.test(G.views.today()) && !/Undo today/.test(G.views.today()), 'after undo, the tick button is back');
 G.mergeIn({ v: 1, days: { '2026-12-08': 1 }, parts: {}, drills: {} });
 ok(G.D.days['2026-12-08'] === null, 'restoring an old backup does not bring an undone day back');
-G.markDay(); ok(G.weekDots()[6].on, 'ticking again after undo works');
+G.markDay(); ok(G.weekDots().find((x) => x.today).on, 'ticking again after undo works');
 G.setNow(new Date(2026, 11, 7, 9, 0));
 
 /* screens render without holes */

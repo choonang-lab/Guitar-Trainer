@@ -55,6 +55,18 @@
         { p: 2, d: 'D' }, { p: 2.25, d: 'U' }, { p: 2.5, d: 'D', lo: 4 },
         { p: 3.25, d: 'U' }, { p: 3.5, d: 'D' }, { p: 3.75, d: 'U' }
       ] },
+      /* the beginner's strums: four downs a bar, then one up-strum added on beats 2 and 4 */
+      down: { len: 4, steps: [
+        { p: 0, d: 'D' }, { p: 1, d: 'D' }, { p: 2, d: 'D' }, { p: 3, d: 'D' }
+      ] },
+      du: { len: 4, steps: [
+        { p: 0, d: 'D' }, { p: 1, d: 'D' }, { p: 1.5, d: 'U' },
+        { p: 2, d: 'D' }, { p: 3, d: 'D' }, { p: 3.5, d: 'U' }
+      ] },
+      /* the easy picking: thumb and finger together on every beat, nothing in between */
+      pinch: { len: 4, steps: [
+        { p: 0, pinch: 1 }, { p: 1, pinch: 1 }, { p: 2, pinch: 1 }, { p: 3, pinch: 1 }
+      ] },
       /* the starter strum: down, down-up, up-down-up */
       starter: { len: 4, steps: [
         { p: 0, d: 'D' }, { p: 1, d: 'D' }, { p: 1.5, d: 'U' },
@@ -95,19 +107,27 @@
     /* the order to learn the parts in: the interlude is the chorus's chord changes at their
        simplest, so it comes first */
     learnOrder: ['interlude', 'chorus', 'intro', 'verse', 'verse2', 'outro'],
+    /* the beginner's ladder, done in order: down-strums on the chord changes, then the easy
+       picking, then the strum built up a step at a time. `opts` (or each stage's) sets how the
+       band plays the drill; a drill with stages climbs the tempo ladder once per stage. */
     drills: [
-      { id: 'anchor', name: 'Anchor fingers', from: 37, to: 44, start: 56,
-        what: 'G, Em7, Cadd9, Dsus4 with your ring and pinky left on the B and e strings at fret 3.',
-        why: 'Only one or two fingers move per change, so the chorus changes get fast.' },
-      { id: 'strum', name: 'Chorus strum', from: 21, to: 22, start: 56, strum: true,
-        what: 'The strum on G. Starter pattern first; the tab pattern once Starter is clean at the goal.',
-        why: 'The chorus is all strum. Once the right hand is automatic, the left hand gets your attention.' },
-      { id: 'bm7e7', name: 'Bm7 to E7 in two beats', from: 25, to: 28, start: 52,
-        what: 'Cadd9, then Bm7 and E7 for two beats each, then Am7 and D.',
-        why: 'The song’s only fast change. It comes four times.' },
+      { id: 'anchor', name: 'Chord changes, down-strums', from: 37, to: 44, start: 52, opts: { strum: 'down' },
+        what: 'Four down-strums a bar: G, Em7, Cadd9, Dsus4, D. Ring and pinky stay on the B and e strings at fret 3.',
+        why: 'Your left hand learns the changes while the right hand stays simple. Only one or two fingers move per change.' },
+      { id: 'bm7e7', name: 'Chorus chords, down-strums', from: 25, to: 28, start: 52, opts: { strum: 'down' },
+        what: 'Cadd9, then Bm7 and E7 for two strums each, then Am7 and D. Four down-strums a bar.',
+        why: 'The chorus’s new chords and the song’s only fast change, with the right hand kept simple.' },
       { id: 'pick', name: 'Verse picking', from: 5, to: 8, start: 52,
-        what: 'Thumb and finger together on beats 1 and 3, then three repeated notes. The left hand adds fret 4 (pinky), then fret 2 (index).',
-        why: 'The whole intro and verse are this one figure.' }
+        stages: [{ name: 'Thumb and finger together, every beat', opts: { verse: 'pinch' } },
+                 { name: 'The full figure', opts: { verse: 'pick' } }],
+        what: 'First, thumb and finger pluck together on every beat. Then the full figure: the pinch on beats 1 and 3, then three repeated notes.',
+        why: 'The whole intro and verse are this one figure. A steady right hand first, then the notes in between.' },
+      { id: 'strum', name: 'Chorus strum, a step at a time', from: 21, to: 22, start: 56,
+        stages: [{ name: 'Down, down-up', opts: { strum: 'du' } },
+                 { name: 'The Starter pattern', opts: { strum: 'starter' } },
+                 { name: 'The tab pattern', opts: { strum: 'tab' } }],
+        what: 'On G. Add the up-strums a step at a time: down, down-up first, then the Starter pattern, then the tab’s own pattern.',
+        why: 'The chorus is all strum. Once the right hand is automatic, the left hand gets your attention.' }
     ]
   };
 

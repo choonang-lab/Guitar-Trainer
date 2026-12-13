@@ -39,10 +39,19 @@ stays separate.
 6. Deploy only when the owner says so ("push and merge"). Work on a branch.
 
 ## Teaching model
-Today is a 10-minute session: 3 min drill (the least recently practised drill not yet done),
-5 min part (the next part in `learnOrder` that isn't Solid), 2 min play from the top (the intro
-plus every following part that has been started). Drills have tempo ladders from their start
-up to the song's tempo in steps of 4, and **two clean runs move up a step**. The chorus strum drill
-does the Starter pattern first, then the tab pattern. Parts are marked Not yet / Learning / Solid by
-the owner. Practice days count when a drill is logged, a session runs over a minute, the
+Today is a 10-minute session: 3 min drill, 5 min part (the next part in `learnOrder` that isn't
+Solid), 2 min play from the top (the intro plus every following part that has been started).
+**v6 (13 Dec 2026), the beginner's ladder, at the owner's request** ("the drills seem very hard for
+someone starting out"): the drills are steps done IN ORDER, and Today's drill is the first one not
+done: (1) chord changes with four down-strums a bar, (2) the chorus chords incl. Bm7–E7 on
+down-strums, (3) verse picking, stage 1 thumb and finger together on every beat, stage 2 the full
+figure, (4) the chorus strum built up in stages: down, down-up → Starter → the tab pattern. Each
+drill or stage climbs a tempo ladder from its start to the song's tempo in steps of 4; **two clean
+runs move up a step**. A drill's `opts` (or its stage's) set how the band plays it.
+The song's play-along settings follow progress: a new player hears down-strums (`strum: 'down'`,
+which also turns the simple-strum verse and the muted fill into plain downs) and simple strum for
+the verse; finishing a strum stage sets the song to that strum, finishing the picking switches the
+verse to picking. `migrateLadder()` moves v5 data (and old backup files) up one stage once, keeping
+progress. The week counts Monday to Sunday against an aim of **3 days**, the same as the Today app,
+not every day. Practice days count when a drill is logged, a session runs over a minute, the
 2-minute play is used, or "I played from the PDF today" is tapped.
